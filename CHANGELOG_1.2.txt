@@ -1,6 +1,11 @@
 Version 1.2
 
+- The Ash Rat and the Ash Scavenger are redrawn in the player pixel style: the same dark outline, flat shading, and eyes as the class plates. The Ash Rat is a small ash-grey creature, and the same sprite is the polymorph rat. The Ash Scavenger stands at class height in a hood and a torn cloak, carrying a sack.
 - Approaching an enemy shows its name with the level beside it, such as "Ash Rat LV 1". Ash Rats are level 1. The Ash Scavenger is level 2. Later enemies use the same label.
-- Wasteland walking theme (audio/wasteland-field.ogg); loops in the zone, fades out for battle, returns after
-- Up, up-left, and up-right show the back of each class's own outfit, hair, and gear. The front walk is the earlier three-frame cycle, without the gaps through the costume. Left and right still turn the front sprite.
-- Esc in the wasteland opens a pause menu (settings, graphics, sound, save and exit, back to title); sound has a 0–100 music slider and Mute for title, wasteland, and battle
+- Wasteland walking theme (audio/wasteland-field.ogg); loops in the zone, fades out for battle, returns after.
+- Fire Mage, Witch, Illusionist, and Thief each have a back view of their own outfit, hair, and gear. Walking up shows that back. Up-left and up-right use the same back, not the side or the front. Left and right still turn the front sprite.
+- Each class walks on a three-frame cycle. An earlier pass gave every class its own gait; the shipped front step is the earlier smooth cycle, feet only, so the robes and cloaks stay whole.
+- The back sheets are the true backside of each costume, including the Witch's cloak, and those steps are seamless too.
+- Delete removes a save only when the typed name matches every capital. Creation rejects a name that is already saved and says it is taken.
+- Esc in the wasteland opens a pause menu: settings, graphics, sound, save and exit, and back to title. Leaving with unsaved changes asks first.
+- Sound has a 0–100 music slider and Mute. The slider and Mute apply to the title, the wasteland, and battle.
