@@ -37,9 +37,15 @@ const PARTY_CASTS: Array[String] = [
 ]
 var walk_clock := 0.0
 var map_texture: Texture2D
+var battle_music: AudioStreamPlayer
+var battle_fade: Tween
+var battle_token := 0
+const BATTLE_THEME := "res://audio/battle-theme.ogg"
+const BATTLE_FADE_SEC := 1.4
 
 
 func _ready() -> void:
+	_prepare_battle_music()
 	_build_map()
 	_build_hero()
 	_build_foe()
@@ -376,6 +382,7 @@ func start_fight() -> void:
 	_set_body("scavenger", sprite_id)
 	_play(rules.advance(state, 0.0))
 	_refresh_gauges()
+	_fade_battle_in()
 
 
 func _move_menu(step: int) -> void:
@@ -583,6 +590,7 @@ func _play(events: Array) -> void:
 
 
 func _end_fight(kind: String) -> void:
+	_fade_battle_out()
 	in_fight = false
 	mode = "done"
 	Game.inventory = _carry_inventory()
@@ -1018,6 +1026,55 @@ func _refresh_gauges() -> void:
 		bar.show_percentage = false
 		bar.custom_minimum_size = Vector2(280, 14)
 		gauge_box.add_child(bar)
+
+
+func _prepare_battle_music() -> void:
+	battle_music = AudioStreamPlayer.new()
+	battle_music.name = "BattleTheme"
+	add_child(battle_music)
+	if not FileAccess.file_exists(BATTLE_THEME):
+		push_error("Battle theme is missing at %s" % BATTLE_THEME)
+		return
+	var bytes := FileAccess.get_file_as_bytes(BATTLE_THEME)
+	var stream := AudioStreamOggVorbis.load_from_buffer(bytes)
+	if stream == null:
+		push_error("Could not read the battle theme")
+		return
+	stream.loop = true
+	battle_music.stream = stream
+	battle_music.volume_linear = 0.0
+
+
+func _fade_battle_in() -> void:
+	if battle_music == null or battle_music.stream == null:
+		return
+	battle_token += 1
+	if battle_fade != null:
+		battle_fade.kill()
+	if not battle_music.playing:
+		battle_music.volume_linear = 0.0
+		battle_music.play()
+	battle_fade = create_tween()
+	battle_fade.set_trans(Tween.TRANS_SINE)
+	battle_fade.set_ease(Tween.EASE_IN_OUT)
+	battle_fade.tween_property(battle_music, "volume_linear", 1.0, BATTLE_FADE_SEC)
+
+
+func _fade_battle_out() -> void:
+	if battle_music == null or battle_music.stream == null or not battle_music.playing:
+		return
+	battle_token += 1
+	var token := battle_token
+	if battle_fade != null:
+		battle_fade.kill()
+	battle_fade = create_tween()
+	battle_fade.set_trans(Tween.TRANS_SINE)
+	battle_fade.set_ease(Tween.EASE_IN_OUT)
+	battle_fade.tween_property(battle_music, "volume_linear", 0.0, BATTLE_FADE_SEC)
+	battle_fade.tween_callback(func() -> void:
+		if token == battle_token and battle_music != null:
+			battle_music.stop()
+	)
 
 
 func _paint_menu() -> void:

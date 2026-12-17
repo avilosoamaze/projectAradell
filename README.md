@@ -44,6 +44,10 @@ Esc in the zone still returns to the title and leaves the hot reload preview. La
 
 Fleeing or disengaging (the Escape command) does not heal. Hit points stay where the fight left them, and the next fight starts from that number. Walking outside combat for about a minute, then walking further, restores about 1 HP per second up to full. Standing still does not count. The map hint shows the current HP.
 
+The fight plays Andrew's battle theme (`audio/AndrewBattleTheme1.m4a`). Godot plays the same recording as `audio/battle-theme.ogg`. It fades in when the fight starts and fades out when you leave it. Hovering a command shows that command's description in the summary line.
+
+The wasteland ground and the thief's plate are Kazuko's confirmed files. The thief's south-facing walk still starts from that plate.
+
 Every class walks at the same speed. The thief's Fleet passive fills the battle gauge about twice as fast as the fire mage. It does not make the walk faster.
 
 ## The four classes
