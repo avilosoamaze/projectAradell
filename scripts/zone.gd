@@ -301,7 +301,7 @@ func _show_back(body: Sprite2D, on: bool) -> void:
 	body.set_meta("showing_back", on)
 	var frame := body.frame
 	if on:
-		body.texture = _tex_path("res://art/sprites/back/%s.png" % sprite_id)
+		body.texture = _tex_path("res://art/sprites/rear/%s.png" % sprite_id)
 	else:
 		body.texture = _tex(sprite_id)
 	body.hframes = 3

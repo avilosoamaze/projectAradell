@@ -2,5 +2,5 @@ Version 1.2
 
 - Approaching an enemy shows its name with the level beside it, such as "Ash Rat LV 1". Ash Rats are level 1. The Ash Scavenger is level 2. Later enemies use the same label.
 - Wasteland walking theme (audio/wasteland-field.ogg); loops in the zone, fades out for battle, returns after
-- Up, up-left, and up-right show the back of the Fire Mage, Witch, Illusionist, and Thief. The cloak, hair, and gear match the front. Each class has its own three-frame gait, front and back. Left and right still turn the front sprite.
+- Up, up-left, and up-right show a new back view of the Fire Mage, Witch, Illusionist, and Thief. The front walk is the earlier three-frame cycle. Left and right still turn the front sprite.
 - Esc in the wasteland opens settings; mute silences title, wasteland, and battle music
