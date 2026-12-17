@@ -265,7 +265,7 @@ func act(state: Dictionary, actor_id: String, ability_id: String, targets: Array
 		return {"ok": false, "error": "The fight is over.", "events": events}
 	if not state["combatants"].has(actor_id):
 		return {"ok": false, "error": "Unknown combatant.", "events": events}
-	if str(state["waiting_on"]) != actor_id:
+	if str(state["waiting_on"]) != actor_id and ability_id != "run":
 		return {"ok": false, "error": "It is not your gauge.", "events": events}
 	var actor: Dictionary = state["combatants"][actor_id]
 	if not data["abilities"].has(ability_id):
@@ -291,7 +291,7 @@ func act(state: Dictionary, actor_id: String, ability_id: String, targets: Array
 
 
 func _actor_may_use(actor: Dictionary, ability_id: String) -> bool:
-	if ability_id == "wait":
+	if ability_id == "wait" or ability_id == "run":
 		return true
 	if str(actor["class_id"]) == "":
 		return false
@@ -444,6 +444,11 @@ func _resolve_ability(state: Dictionary, actor_id: String, ability_id: String, t
 				events.append({"type": "escape"})
 			else:
 				_log(state, events, "%s fails to escape." % str(actor["name"]))
+		"run":
+			state["phase"] = "escaped"
+			state["waiting_on"] = ""
+			_log(state, events, "%s runs from the fight." % str(actor["name"]))
+			events.append({"type": "escape"})
 		"wait":
 			_log(state, events, "%s waits." % str(actor["name"]))
 		_:
@@ -802,6 +807,7 @@ func run_tests() -> PackedStringArray:
 	_expect(errors, "steal", _test_steal())
 	_expect(errors, "classes", _test_each_class())
 	_expect(errors, "escape keeps hp", _test_escape_keeps_hp())
+	_expect(errors, "run keeps hp", _test_run_keeps_hp())
 	_expect(errors, "ash rat", _test_ash_rat())
 	return errors
 
@@ -875,6 +881,21 @@ func _test_escape_keeps_hp() -> String:
 	var again := new_encounter("DJCB", "thief", [], 22, wounded)
 	if int(again["combatants"]["hero"]["hp"]) != wounded:
 		return "next fight healed the escape"
+	return ""
+
+
+func _test_run_keeps_hp() -> String:
+	var state := new_encounter("DJCB", "fire_mage", [], 41, 50)
+	if int(state["combatants"]["hero"]["hp"]) != 50:
+		return "run did not keep the entered hp"
+	state["waiting_on"] = ""
+	var result: Dictionary = act(state, "hero", "run", [], {})
+	if not bool(result["ok"]):
+		return str(result["error"])
+	if str(state["phase"]) != "escaped":
+		return "run did not leave"
+	if int(state["combatants"]["hero"]["hp"]) != 50:
+		return "run healed"
 	return ""
 
 

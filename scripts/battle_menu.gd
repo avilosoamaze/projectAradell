@@ -1,7 +1,8 @@
-extends VBoxContainer
+extends ScrollContainer
 
-## The battle command list. Hovering a row writes that command's description
-## into the fight window's summary label. Buttons keep the shared theme.
+## The battle command list. The fight panel is shorter than a full spell list,
+## so this scrolls. Hovering a row writes that command's description into the
+## fight window's summary label. Buttons keep the shared theme.
 
 signal activated(index: int)
 
@@ -29,7 +30,10 @@ const TEXT := {
 	"mug": "A weak hit, about a ninth of Fire, plus a steal at a lower chance than Steal.",
 	"use": "One carried item and a legal target. The item is consumed and its effect runs.",
 	"escape": "A high chance the party leaves. Stolen items stay stolen. No corpse loot.",
+	"run": "Walk out before the gauge fills. HP stays. A minute of walking starts recovery.",
 }
+
+var rows: VBoxContainer
 
 var summary: Label
 var entries: Array = []
@@ -37,19 +41,40 @@ var selected := 0
 var hovered := -1
 
 
+func _ready() -> void:
+	horizontal_scroll_mode = SCROLL_MODE_DISABLED
+	vertical_scroll_mode = SCROLL_MODE_AUTO
+	size_flags_vertical = SIZE_EXPAND_FILL
+	mouse_filter = MOUSE_FILTER_STOP
+	clip_contents = true
+	get_v_scroll_bar().allow_greater = true
+	_ensure_rows()
+
+
+func _ensure_rows() -> void:
+	if rows != null:
+		return
+	rows = VBoxContainer.new()
+	rows.size_flags_horizontal = SIZE_EXPAND_FILL
+	add_child(rows)
+
+
 func clear() -> void:
+	_ensure_rows()
 	entries = []
 	selected = 0
 	hovered = -1
-	for child in get_children():
+	for child in rows.get_children():
 		child.queue_free()
+	scroll_vertical = 0
 
 
-func present(rows: Array, index: int) -> void:
-	entries = rows.duplicate()
+func present(next_rows: Array, index: int) -> void:
+	_ensure_rows()
+	entries = next_rows.duplicate()
 	selected = index
 	hovered = -1
-	for child in get_children():
+	for child in rows.get_children():
 		child.queue_free()
 	for i in entries.size():
 		var entry: Dictionary = entries[i]
@@ -57,6 +82,7 @@ func present(rows: Array, index: int) -> void:
 		button.text = str(entry["label"])
 		button.disabled = not bool(entry["enabled"])
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.clip_text = true
 		# A disabled spell still takes the pointer, so its line can be read.
 		button.mouse_filter = Control.MOUSE_FILTER_STOP
 		if i == selected and bool(entry["enabled"]):
@@ -64,8 +90,46 @@ func present(rows: Array, index: int) -> void:
 		button.pressed.connect(_on_pressed.bind(i))
 		button.mouse_entered.connect(_on_hover_begin.bind(i))
 		button.mouse_exited.connect(_on_hover_end.bind(i))
-		add_child(button)
+		rows.add_child(button)
 	_show(selected)
+	call_deferred("_scroll_to_selected")
+
+
+func _buttons() -> Array:
+	var live: Array = []
+	if rows == null:
+		return live
+	for child in rows.get_children():
+		if not child.is_queued_for_deletion():
+			live.append(child)
+	return live
+
+
+func _scroll_to_selected() -> void:
+	if not is_inside_tree():
+		return
+	# The fight panel settles the menu height a frame after the rows exist.
+	for _attempt in 4:
+		await get_tree().process_frame
+		_apply_scroll()
+
+
+func _apply_scroll() -> void:
+	var buttons := _buttons()
+	if selected < 0 or selected >= buttons.size():
+		return
+	var button: Control = buttons[selected]
+	var view_h := size.y
+	var height := maxf(button.size.y, button.get_combined_minimum_size().y)
+	if view_h <= 1.0 or height <= 1.0:
+		return
+	var top := button.position.y
+	var bottom := top + height
+	get_v_scroll_bar().allow_greater = true
+	if bottom > float(scroll_vertical) + view_h:
+		scroll_vertical = int(ceil(bottom - view_h))
+	elif top < float(scroll_vertical):
+		scroll_vertical = int(floor(top))
 
 
 func _on_pressed(index: int) -> void:

@@ -299,6 +299,15 @@
       "area": false,
       "summary": "Spend the gauge and do nothing."
     },
+    "run": {
+      "name": "Run",
+      "mp": 0,
+      "spell": false,
+      "target": "encounter",
+      "resolve": "run",
+      "area": false,
+      "summary": "Walk out of the fight. HP stays where it is."
+    },
     "bite": {
       "name": "Bite",
       "mp": 0,

@@ -412,11 +412,13 @@ func start_fight() -> void:
 	_set_body("scavenger", sprite_id)
 	_play(rules.advance(state, 0.0))
 	_refresh_gauges()
+	if in_fight and mode == "wait_gauge":
+		_show_run()
 	_fade_battle_in()
 
 
 func _move_menu(step: int) -> void:
-	if menu.is_empty() or mode == "wait_gauge" or mode == "done":
+	if menu.is_empty() or mode == "done":
 		return
 	var guard := 0
 	while guard < menu.size():
@@ -443,7 +445,7 @@ func _activate(index: int) -> void:
 	menu_index = index
 	var entry: Dictionary = menu[index]
 	match mode:
-		"abilities":
+		"wait_gauge", "abilities":
 			chosen_ability = str(entry["id"])
 			var ability: Dictionary = rules.data["abilities"][chosen_ability]
 			if chosen_ability == "hex":
@@ -469,17 +471,32 @@ func _activate(index: int) -> void:
 			_commit([str(entry["id"])])
 
 
+func _run_entry() -> Dictionary:
+	return {
+		"id": "run",
+		"label": "Run",
+		"enabled": true,
+		"summary": "Walk out of the fight. HP stays where it is.",
+	}
+
+
+func _show_run() -> void:
+	mode = "wait_gauge"
+	menu = [_run_entry()]
+	menu_index = 0
+	_paint_menu()
+
+
 func _open_abilities() -> void:
 	if str(state.get("waiting_on", "")) != "hero":
-		mode = "wait_gauge"
-		menu = []
-		_paint_menu()
+		_show_run()
 		return
 	mode = "abilities"
 	menu = []
 	var hero: Dictionary = state["combatants"]["hero"]
 	var ids: Array = (Game.class_def()["abilities"] as Array).duplicate()
 	ids.append("wait")
+	ids.append("run")
 	for ability_id in ids:
 		var ability: Dictionary = rules.data["abilities"][str(ability_id)]
 		var enabled := true
@@ -581,8 +598,10 @@ func _commit(targets: Array) -> void:
 	_refresh_gauges()
 	if str(state["phase"]) == "fight" and str(state["waiting_on"]) == "hero":
 		_open_abilities()
+	elif in_fight:
+		_show_run()
 	else:
-		mode = "wait_gauge"
+		mode = "done"
 		menu = []
 		_paint_menu()
 
