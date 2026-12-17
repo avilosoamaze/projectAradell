@@ -264,7 +264,7 @@ func _build_ui() -> void:
 	profile_panel = PanelContainer.new()
 	profile_panel.name = "Profile"
 	profile_panel.position = Vector2(330, 150)
-	profile_panel.size = Vector2(490, 320)
+	profile_panel.size = Vector2(490, 360)
 	profile_panel.visible = false
 	root.add_child(profile_panel)
 	var profile_box := VBoxContainer.new()
@@ -274,10 +274,19 @@ func _build_ui() -> void:
 	profile_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	profile_label.custom_minimum_size = Vector2(450, 220)
 	profile_box.add_child(profile_label)
+	var save_row := HBoxContainer.new()
+	save_row.add_theme_constant_override("separation", 12)
+	profile_box.add_child(save_row)
 	var save_profile := Button.new()
 	save_profile.text = "Save"
+	save_profile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	save_profile.pressed.connect(_save_from_profile)
-	profile_box.add_child(save_profile)
+	save_row.add_child(save_profile)
+	var save_exit := Button.new()
+	save_exit.text = "Save and Exit"
+	save_exit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	save_exit.pressed.connect(_save_and_exit_from_profile)
+	save_row.add_child(save_exit)
 	var close_profile := Button.new()
 	close_profile.text = "Close"
 	close_profile.pressed.connect(_close_profile)
@@ -749,6 +758,14 @@ func _save_from_profile() -> void:
 	var ok := write_save()
 	var base := _profile_text()
 	profile_label.text = base + ("\n\nSaved." if ok else "\n\nSave failed.")
+
+
+func _save_and_exit_from_profile() -> void:
+	if not write_save():
+		var base := _profile_text()
+		profile_label.text = base + "\n\nSave failed."
+		return
+	get_tree().change_scene_to_file("res://scenes/title.tscn")
 
 
 func _profile_text() -> String:

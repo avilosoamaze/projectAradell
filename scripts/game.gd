@@ -1,6 +1,7 @@
 extends Node
 
-const SAVE_PATH := "user://aradell_save.json"
+const LEGACY_SAVE_PATH := "user://aradell_save.json"
+const SAVES_DIR := "user://saves"
 const SAVE_FORMAT := 1
 const ZONE_WASTELAND := "wasteland"
 
@@ -12,6 +13,8 @@ var demo := false
 var hot_reload_preview := false
 var anim_preview := false
 var shot_dir := "/tmp/aradell-shots"
+## Path for the active character's save file. Empty until create or load picks one.
+var active_save_path := ""
 ## -1 until a class is chosen. Combat writes the real value; escape does not heal it.
 var hp := -1
 var hp_max := -1
@@ -82,6 +85,7 @@ func reset_run() -> void:
 	class_id = ""
 	inventory = []
 	level = 1
+	active_save_path = ""
 	clear_hp()
 
 
@@ -158,19 +162,68 @@ func shot(name: String) -> void:
 	print("SHOT ", path)
 
 
+func _ensure_saves_dir() -> void:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(SAVES_DIR))
+
+
 func has_save() -> bool:
-	return FileAccess.file_exists(SAVE_PATH)
+	return list_save_summaries().size() > 0
+
+
+func delete_save_at(path: String) -> void:
+	if path == "" or not FileAccess.file_exists(path):
+		return
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
 
 func delete_save() -> void:
-	if FileAccess.file_exists(SAVE_PATH):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
+	if active_save_path != "":
+		delete_save_at(active_save_path)
+	elif FileAccess.file_exists(LEGACY_SAVE_PATH):
+		delete_save_at(LEGACY_SAVE_PATH)
+
+
+func _slug_for_filename(name: String) -> String:
+	var slug := ""
+	for ch in name.strip_edges().to_lower():
+		if (ch >= "a" and ch <= "z") or (ch >= "0" and ch <= "9"):
+			slug += ch
+		elif ch == " " or ch == "-" or ch == "_":
+			if slug.length() > 0 and not slug.ends_with("_"):
+				slug += "_"
+	if slug == "":
+		slug = "wanderer"
+	return slug
+
+
+func assign_new_save_path(hero_name_in: String, class_id_in: String) -> void:
+	_ensure_saves_dir()
+	var base := _slug_for_filename(hero_name_in)
+	if class_id_in != "":
+		base = "%s_%s" % [base, _slug_for_filename(class_id_in)]
+	var candidate := "%s/%s.json" % [SAVES_DIR, base]
+	var serial := 2
+	while FileAccess.file_exists(candidate):
+		candidate = "%s/%s_%d.json" % [SAVES_DIR, base, serial]
+		serial += 1
+	active_save_path = candidate
+
+
+func _write_path_for_save() -> String:
+	if active_save_path != "":
+		return active_save_path
+	if FileAccess.file_exists(LEGACY_SAVE_PATH):
+		return LEGACY_SAVE_PATH
+	_ensure_saves_dir()
+	assign_new_save_path(hero_name, class_id)
+	return active_save_path
 
 
 func save_game(position: Vector2, in_fight: bool, combat_state: Dictionary) -> bool:
 	if class_id == "":
 		return false
 	bind_class_hp()
+	var path := _write_path_for_save()
 	var payload := {
 		"format": SAVE_FORMAT,
 		"hero_name": hero_name,
@@ -198,25 +251,18 @@ func save_game(position: Vector2, in_fight: bool, combat_state: Dictionary) -> b
 		payload["mp_max"] = int(hero.get("mp_max", mp_max))
 		payload["inventory"] = (hero["inventory"] as Array).duplicate(true)
 	var text := JSON.stringify(payload)
-	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	var file := FileAccess.open(path, FileAccess.WRITE)
 	if file == null:
-		push_error("Could not write save at %s" % SAVE_PATH)
+		push_error("Could not write save at %s" % path)
 		return false
 	file.store_string(text)
 	file.close()
 	zone_position = position
+	active_save_path = path
 	return true
 
 
-func load_save() -> bool:
-	if not has_save():
-		return false
-	var text := FileAccess.get_file_as_string(SAVE_PATH)
-	var parsed = JSON.parse_string(text)
-	if parsed == null or not parsed is Dictionary:
-		push_error("Save file is not valid JSON.")
-		return false
-	var data: Dictionary = parsed
+func _parse_save_dictionary(data: Dictionary) -> bool:
 	if int(data.get("format", 0)) != SAVE_FORMAT:
 		push_error("Unsupported save format.")
 		return false
@@ -243,6 +289,76 @@ func load_save() -> bool:
 	return true
 
 
+func load_save(path: String = "") -> bool:
+	var load_path := path if path != "" else active_save_path
+	if load_path == "" and FileAccess.file_exists(LEGACY_SAVE_PATH):
+		load_path = LEGACY_SAVE_PATH
+	if load_path == "" or not FileAccess.file_exists(load_path):
+		return false
+	var text := FileAccess.get_file_as_string(load_path)
+	var parsed = JSON.parse_string(text)
+	if parsed == null or not parsed is Dictionary:
+		push_error("Save file is not valid JSON.")
+		return false
+	if not _parse_save_dictionary(parsed):
+		return false
+	active_save_path = load_path
+	return true
+
+
+func read_save_summary(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {}
+	var text := FileAccess.get_file_as_string(path)
+	var parsed = JSON.parse_string(text)
+	if parsed == null or not parsed is Dictionary:
+		return {}
+	var data: Dictionary = parsed
+	if int(data.get("format", 0)) != SAVE_FORMAT:
+		return {}
+	var cid := str(data.get("class_id", ""))
+	if cid == "" or not rules_data.has("classes") or not rules_data["classes"].has(cid):
+		return {}
+	var cls: Dictionary = rules_data["classes"][cid]
+	return {
+		"path": path,
+		"hero_name": str(data.get("hero_name", "Wanderer")),
+		"class_id": cid,
+		"class_name": str(cls.get("name", cid)),
+		"level": maxi(int(data.get("level", 1)), 1),
+		"hp": int(data.get("hp", -1)),
+		"hp_max": int(data.get("hp_max", -1)),
+		"mp": int(data.get("mp", -1)),
+		"mp_max": int(data.get("mp_max", -1)),
+	}
+
+
+func list_save_summaries() -> Array:
+	var seen: Dictionary = {}
+	var out: Array = []
+	if FileAccess.file_exists(LEGACY_SAVE_PATH):
+		var legacy := read_save_summary(LEGACY_SAVE_PATH)
+		if not legacy.is_empty():
+			out.append(legacy)
+			seen[LEGACY_SAVE_PATH] = true
+	var dir := DirAccess.open(SAVES_DIR)
+	if dir != null:
+		dir.list_dir_begin()
+		var entry := dir.get_next()
+		while entry != "":
+			if not dir.current_is_dir() and entry.ends_with(".json"):
+				var file_path := "%s/%s" % [SAVES_DIR, entry]
+				if not seen.has(file_path):
+					var summary := read_save_summary(file_path)
+					if not summary.is_empty():
+						out.append(summary)
+			entry = dir.get_next()
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return str(a["hero_name"]).nocasecmp_to(str(b["hero_name"])) < 0
+	)
+	return out
+
+
 func test_save_roundtrip() -> String:
 	if rules_data.is_empty():
 		rules_data = JSON.parse_string(FileAccess.get_file_as_string("res://data/rules.json"))
@@ -260,22 +376,29 @@ func test_save_roundtrip() -> String:
 	inventory = ["potion"]
 	defeated_foes = ["vermin_1"]
 	zone_position = Vector2(100, 200)
+	assign_new_save_path(hero_name, class_id)
+	var test_path := active_save_path
 	if not save_game(zone_position, false, {}):
 		_restore_runtime(backup)
+		delete_save_at(test_path)
 		return "could not write save"
-	if not load_save():
+	if not load_save(test_path):
 		_restore_runtime(backup)
+		delete_save_at(test_path)
 		return "could not read save"
 	if hero_name != "Tester" or class_id != "fire_mage" or hp != 44 or mp != 12:
 		_restore_runtime(backup)
+		delete_save_at(test_path)
 		return "fields mismatched after load"
 	if absf(walk_regen - 12.5) > 0.001 or absf(hp_fraction - 0.25) > 0.001:
 		_restore_runtime(backup)
+		delete_save_at(test_path)
 		return "regen timers mismatched"
 	if zone_position != Vector2(100, 200) or defeated_foes.size() != 1:
 		_restore_runtime(backup)
+		delete_save_at(test_path)
 		return "zone state mismatched"
-	delete_save()
+	delete_save_at(test_path)
 	_restore_runtime(backup)
 	return ""
 
@@ -295,6 +418,7 @@ func _snapshot_runtime() -> Dictionary:
 		"zone_id": zone_id,
 		"zone_position": zone_position,
 		"defeated_foes": defeated_foes.duplicate(),
+		"active_save_path": active_save_path,
 	}
 
 
@@ -312,6 +436,7 @@ func _restore_runtime(snap: Dictionary) -> void:
 	zone_id = str(snap["zone_id"])
 	zone_position = snap["zone_position"]
 	defeated_foes = (snap["defeated_foes"] as Array).duplicate()
+	active_save_path = str(snap.get("active_save_path", ""))
 
 
 func _notification(what: int) -> void:

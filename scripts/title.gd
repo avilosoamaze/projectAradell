@@ -143,11 +143,8 @@ func _new_game() -> void:
 func _continue_game() -> void:
 	if _leaving:
 		return
-	if not Game.load_save():
-		push_error("Could not load save.")
-		return
 	_leaving = true
-	var err := get_tree().change_scene_to_file("res://scenes/zone.tscn")
+	var err := get_tree().change_scene_to_file("res://scenes/character_select.tscn")
 	if err != OK:
 		_leaving = false
-		push_error("Could not open wasteland (%s)" % err)
+		push_error("Could not open character select (%s)" % err)
