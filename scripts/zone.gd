@@ -26,7 +26,13 @@ var summary: Label
 var profile_panel: PanelContainer
 var profile_label: Label
 var profile_xp_bar: ProgressBar
-var settings_panel: PanelContainer
+var pause_panel: PanelContainer
+var pause_page_main: VBoxContainer
+var pause_page_settings: VBoxContainer
+var pause_page_graphics: VBoxContainer
+var pause_page_sound: VBoxContainer
+var pause_page_confirm_title: VBoxContainer
+var pause_subpage := "main"
 var music_volume_slider: HSlider
 var banner_token := 0
 var fight_panel: PanelContainer
@@ -328,7 +334,7 @@ func _build_ui() -> void:
 	hint.position = Vector2(24, 16)
 	hint.size = Vector2(860, 64)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint.text = "Barren Wasteland\nArrows or WASD move. The plate is one screen. Z talks. Esc opens settings."
+	hint.text = "Barren Wasteland\nArrows or WASD move. The plate is one screen. Z talks. Esc opens the pause menu."
 	root.add_child(hint)
 
 	var profile_button := Button.new()
@@ -376,50 +382,7 @@ func _build_ui() -> void:
 	close_profile.pressed.connect(_close_profile)
 	profile_box.add_child(close_profile)
 
-	settings_panel = PanelContainer.new()
-	settings_panel.name = "Settings"
-	settings_panel.position = Vector2(330, 150)
-	settings_panel.size = Vector2(490, 360)
-	settings_panel.visible = false
-	root.add_child(settings_panel)
-	var settings_box := VBoxContainer.new()
-	settings_box.add_theme_constant_override("separation", 12)
-	settings_panel.add_child(settings_box)
-	var settings_title := Label.new()
-	settings_title.text = "Settings"
-	settings_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	settings_title.add_theme_font_size_override("font_size", 28)
-	settings_title.add_theme_color_override("font_color", Color("f0c36a"))
-	settings_box.add_child(settings_title)
-	var sound_heading := Label.new()
-	sound_heading.text = "Sound"
-	sound_heading.add_theme_color_override("font_color", Color("f0c36a"))
-	settings_box.add_child(sound_heading)
-	var volume_caption := Label.new()
-	volume_caption.text = "Music volume (title, wasteland, battle)"
-	volume_caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	settings_box.add_child(volume_caption)
-	music_volume_slider = HSlider.new()
-	music_volume_slider.min_value = 0.0
-	music_volume_slider.max_value = 100.0
-	music_volume_slider.step = 1.0
-	music_volume_slider.tick_count = 0
-	music_volume_slider.value = float(Game.get_music_volume())
-	music_volume_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	music_volume_slider.value_changed.connect(_on_music_volume_changed)
-	settings_box.add_child(music_volume_slider)
-	var mute_music := Button.new()
-	mute_music.text = "Mute"
-	mute_music.pressed.connect(_on_music_mute_pressed)
-	settings_box.add_child(mute_music)
-	var return_title := Button.new()
-	return_title.text = "Return to title"
-	return_title.pressed.connect(_settings_return_to_title)
-	settings_box.add_child(return_title)
-	var close_settings := Button.new()
-	close_settings.text = "Close"
-	close_settings.pressed.connect(_close_settings)
-	settings_box.add_child(close_settings)
+	_build_pause_menu(root)
 
 	banner = Label.new()
 	banner.position = Vector2(280, 120)
@@ -523,12 +486,12 @@ func _move(delta: float) -> void:
 	var nearest := _nearest_foe()
 	var hp_line := _hp_line()
 	if str(state.get("phase", "")) == "victory" or str(state.get("phase", "")) == "escaped":
-		hint.text = "Barren Wasteland\n%s\nZ fights again. Esc opens settings." % hp_line
+		hint.text = "Barren Wasteland\n%s\nZ fights again. Esc opens the pause menu." % hp_line
 	elif nearest != null:
 		var met: Label = nearest.get_node("Name")
-		hint.text = "%s\n%s\nZ to fight. Esc opens settings." % [met.text, hp_line]
+		hint.text = "%s\n%s\nZ to fight. Esc opens the pause menu." % [met.text, hp_line]
 	else:
-		hint.text = "Barren Wasteland\n%s\nArrows or WASD move. Esc opens settings." % hp_line
+		hint.text = "Barren Wasteland\n%s\nArrows or WASD move. Esc opens the pause menu." % hp_line
 
 
 func _bob(moving: bool) -> void:
@@ -546,13 +509,13 @@ func _bob(moving: bool) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_ESCAPE and not in_fight:
-			if settings_panel != null and settings_panel.visible:
-				_close_settings()
+			if pause_panel != null and pause_panel.visible:
+				_pause_handle_escape()
 				return
 			if profile_panel != null and profile_panel.visible:
 				_close_profile()
 				return
-			_open_settings()
+			_open_pause_menu()
 			return
 		if not in_fight and (event.keycode == KEY_Z or event.keycode == KEY_ENTER or event.keycode == KEY_SPACE):
 			var nearest := _nearest_foe()
@@ -904,17 +867,167 @@ func _close_profile() -> void:
 	profile_panel.visible = false
 
 
-func _open_settings() -> void:
+func _build_pause_menu(root: Control) -> void:
+	pause_panel = PanelContainer.new()
+	pause_panel.name = "PauseMenu"
+	pause_panel.position = Vector2(330, 120)
+	pause_panel.size = Vector2(490, 440)
+	pause_panel.visible = false
+	root.add_child(pause_panel)
+
+	pause_page_main = _pause_page_shell()
+	pause_panel.add_child(pause_page_main)
+	_pause_add_heading(pause_page_main, "Paused")
+	_pause_add_menu_button(pause_page_main, "Settings", _pause_open_settings)
+	_pause_add_menu_button(pause_page_main, "Graphics options", _pause_open_graphics)
+	_pause_add_menu_button(pause_page_main, "Sound options", _pause_open_sound)
+	_pause_add_menu_button(pause_page_main, "Save and Exit", _pause_save_and_exit)
+	_pause_add_menu_button(pause_page_main, "Back to Title", _pause_confirm_back_to_title)
+	_pause_add_menu_button(pause_page_main, "Resume", _close_pause_menu)
+
+	pause_page_settings = _pause_page_shell()
+	pause_panel.add_child(pause_page_settings)
+	pause_page_settings.visible = false
+	_pause_add_heading(pause_page_settings, "Settings")
+	var settings_note := Label.new()
+	settings_note.text = "Sound and graphics each have their own pause menu entries."
+	settings_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	settings_note.custom_minimum_size = Vector2(440, 80)
+	pause_page_settings.add_child(settings_note)
+	_pause_add_menu_button(pause_page_settings, "Sound options", _pause_open_sound)
+	_pause_add_menu_button(pause_page_settings, "Graphics options", _pause_open_graphics)
+	_pause_add_menu_button(pause_page_settings, "Back", _pause_show_main)
+
+	pause_page_graphics = _pause_page_shell()
+	pause_panel.add_child(pause_page_graphics)
+	pause_page_graphics.visible = false
+	_pause_add_heading(pause_page_graphics, "Graphics options")
+	var graphics_note := Label.new()
+	graphics_note.text = "No extra graphics options in this prototype yet."
+	graphics_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	graphics_note.custom_minimum_size = Vector2(440, 60)
+	pause_page_graphics.add_child(graphics_note)
+	_pause_add_menu_button(pause_page_graphics, "Back", _pause_show_main)
+
+	pause_page_sound = _pause_page_shell()
+	pause_panel.add_child(pause_page_sound)
+	pause_page_sound.visible = false
+	_pause_add_heading(pause_page_sound, "Sound options")
+	var volume_caption := Label.new()
+	volume_caption.text = "Music volume (title, wasteland, battle)"
+	volume_caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	pause_page_sound.add_child(volume_caption)
+	music_volume_slider = HSlider.new()
+	music_volume_slider.min_value = 0.0
+	music_volume_slider.max_value = 100.0
+	music_volume_slider.step = 1.0
+	music_volume_slider.tick_count = 0
+	music_volume_slider.value = float(Game.get_music_volume())
+	music_volume_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	music_volume_slider.value_changed.connect(_on_music_volume_changed)
+	pause_page_sound.add_child(music_volume_slider)
+	var mute_music := Button.new()
+	mute_music.text = "Mute"
+	mute_music.pressed.connect(_on_music_mute_pressed)
+	pause_page_sound.add_child(mute_music)
+	_pause_add_menu_button(pause_page_sound, "Back", _pause_show_main)
+
+	pause_page_confirm_title = _pause_page_shell()
+	pause_panel.add_child(pause_page_confirm_title)
+	pause_page_confirm_title.visible = false
+	_pause_add_heading(pause_page_confirm_title, "Back to Title")
+	var confirm_note := Label.new()
+	confirm_note.text = "Leave for the title screen without saving?"
+	confirm_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	confirm_note.custom_minimum_size = Vector2(440, 48)
+	pause_page_confirm_title.add_child(confirm_note)
+	_pause_add_menu_button(pause_page_confirm_title, "Yes, leave without saving", _pause_leave_title_unsaved)
+	_pause_add_menu_button(pause_page_confirm_title, "No", _pause_show_main)
+
+
+func _pause_page_shell() -> VBoxContainer:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 12)
+	return box
+
+
+func _pause_add_heading(box: VBoxContainer, text: String) -> void:
+	var heading := Label.new()
+	heading.text = text
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	heading.add_theme_font_size_override("font_size", 28)
+	heading.add_theme_color_override("font_color", Color("f0c36a"))
+	box.add_child(heading)
+
+
+func _pause_add_menu_button(box: VBoxContainer, text: String, callback: Callable) -> void:
+	var button := Button.new()
+	button.text = text
+	button.pressed.connect(callback)
+	box.add_child(button)
+
+
+func _pause_show_page(page: VBoxContainer, subpage: String) -> void:
+	for node in [pause_page_main, pause_page_settings, pause_page_graphics, pause_page_sound, pause_page_confirm_title]:
+		if node != null:
+			node.visible = node == page
+	pause_subpage = subpage
+
+
+func _pause_show_main() -> void:
+	_pause_show_page(pause_page_main, "main")
+
+
+func _open_pause_menu() -> void:
 	if profile_panel != null and profile_panel.visible:
 		_close_profile()
+	_pause_show_main()
+	pause_panel.visible = true
+
+
+func _close_pause_menu() -> void:
+	if pause_panel != null:
+		pause_panel.visible = false
+	pause_subpage = "main"
+	_pause_show_main()
+
+
+func _pause_handle_escape() -> void:
+	if pause_subpage == "main":
+		_close_pause_menu()
+	else:
+		_pause_show_main()
+
+
+func _pause_open_settings() -> void:
+	_pause_show_page(pause_page_settings, "settings")
+
+
+func _pause_open_graphics() -> void:
+	_pause_show_page(pause_page_graphics, "graphics")
+
+
+func _pause_open_sound() -> void:
 	if music_volume_slider != null:
 		music_volume_slider.value = float(Game.get_music_volume())
-	settings_panel.visible = true
+	_pause_show_page(pause_page_sound, "sound")
 
 
-func _close_settings() -> void:
-	if settings_panel != null:
-		settings_panel.visible = false
+func _pause_confirm_back_to_title() -> void:
+	_pause_show_page(pause_page_confirm_title, "confirm_title")
+
+
+func _pause_save_and_exit() -> void:
+	if not write_save():
+		push_error("Save failed before exit.")
+		return
+	_close_pause_menu()
+	get_tree().change_scene_to_file("res://scenes/title.tscn")
+
+
+func _pause_leave_title_unsaved() -> void:
+	_close_pause_menu()
+	get_tree().change_scene_to_file("res://scenes/title.tscn")
 
 
 func _on_music_volume_changed(value: float) -> void:
@@ -925,11 +1038,6 @@ func _on_music_mute_pressed() -> void:
 	Game.mute_music()
 	if music_volume_slider != null:
 		music_volume_slider.value = 0.0
-
-
-func _settings_return_to_title() -> void:
-	_close_settings()
-	_persist_and_leave_title()
 
 
 func _save_from_profile() -> void:
