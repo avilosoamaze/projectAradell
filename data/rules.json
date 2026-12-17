@@ -1,0 +1,450 @@
+{
+  "version": 1,
+  "note": "Plain combat data for a later zone server. The client sends an ability id and target ids. It does not send damage, the animal, or the stolen item.",
+  "combat": {
+    "clock": "active_time_wait",
+    "gauge_max": 100,
+    "gauge_rate": 4.0,
+    "flee_chance": 0.85,
+    "steal_chance": 0.8,
+    "mug_steal_chance": 0.4,
+    "basis": "Fire is the baseline. Wildfire is half. Cinder is a third, a finger snap, no MP and no staff. Kindle's tick is a quarter, four times. Mug is about a third of Cinder. A bomb is half of Fire. Polymorph stamina is one Fire.",
+    "amounts": {
+      "fire": 24,
+      "wildfire": 12,
+      "cinder": 8,
+      "kindle_tick": 6,
+      "kindle_ticks": 4,
+      "conflagration": 24,
+      "mug": 3,
+      "bomb": 12,
+      "nip": 2,
+      "bite": 4,
+      "strike": 10,
+      "ash_wave": 7,
+      "potion": 30,
+      "ether": 12,
+      "form_stamina": 24,
+      "hex_fills": 3,
+      "form_fills": 3,
+      "image_charges": 3,
+      "decoy_max": 2,
+      "decoy_hp_divisor": 4
+    }
+  },
+  "animals": ["toad", "sheep", "chicken", "rat", "crab"],
+  "items": {
+    "bomb": {
+      "name": "Bomb",
+      "target": "one_enemy",
+      "effect": "damage",
+      "amount": "bomb",
+      "element": "fire",
+      "summary": "Fire damage to one enemy, about half of Fire."
+    },
+    "potion": {
+      "name": "Potion",
+      "target": "one_ally",
+      "effect": "heal",
+      "amount": "potion",
+      "summary": "Restores a fixed amount of health to one ally."
+    },
+    "ether": {
+      "name": "Ether",
+      "target": "one_ally",
+      "effect": "mp",
+      "amount": "ether",
+      "summary": "Restores a small amount of MP to one ally."
+    },
+    "smoke": {
+      "name": "Smoke",
+      "target": "one_enemy",
+      "effect": "smoke",
+      "summary": "That enemy's next single-target action picks a random living ally, decoys included."
+    }
+  },
+  "classes": {
+    "fire_mage": {
+      "name": "Fire Mage",
+      "role": "Damage",
+      "sprite": "fire_mage",
+      "hp": 90,
+      "mp": 48,
+      "speed": 8,
+      "map_speed": 180,
+      "summary": "Ends the fight with fire. Cinder is a finger snap that makes a flame. There is no staff.",
+      "basic_attack": "cinder",
+      "abilities": ["cinder", "fire", "wildfire", "conflagration", "kindle"]
+    },
+    "witch": {
+      "name": "Witch",
+      "role": "Utility",
+      "sprite": "witch",
+      "hp": 84,
+      "mp": 42,
+      "speed": 9,
+      "map_speed": 180,
+      "summary": "Changes what an enemy is allowed to do. Polymorph turns one enemy into a random animal.",
+      "basic_attack": "cat",
+      "abilities": ["cat", "hex", "dispel", "polymorph", "glower", "unhex"]
+    },
+    "illusionist": {
+      "name": "Illusionist",
+      "role": "Misdirection",
+      "sprite": "illusionist",
+      "hp": 80,
+      "mp": 40,
+      "speed": 9,
+      "map_speed": 180,
+      "summary": "Spends enemy blows on copies. Double copies himself. Echo copies someone else's sprite.",
+      "basic_attack": "clone",
+      "abilities": ["clone", "image", "double", "echo", "redirect"]
+    },
+    "thief": {
+      "name": "Thief",
+      "role": "Tempo and items",
+      "sprite": "thief",
+      "hp": 86,
+      "mp": 0,
+      "speed": 16,
+      "map_speed": 180,
+      "passive": "fleet",
+      "summary": "Acts about twice as often, steals an item, and uses it. Fleet is the battle gauge, not the walk.",
+      "basic_attack": "knife",
+      "abilities": ["knife", "steal", "mug", "use", "escape"]
+    }
+  },
+  "abilities": {
+    "fire": {
+      "name": "Fire",
+      "mp": 6,
+      "spell": true,
+      "target": "one_enemy",
+      "resolve": "damage",
+      "amount": "fire",
+      "element": "fire",
+      "area": false,
+      "summary": "The baseline hit. Other fire numbers are fractions of this."
+    },
+    "wildfire": {
+      "name": "Wildfire",
+      "mp": 10,
+      "spell": true,
+      "target": "pack",
+      "resolve": "damage",
+      "amount": "wildfire",
+      "element": "fire",
+      "area": true,
+      "summary": "The pack that holds the selected enemy. With no packs, every enemy. About half of Fire."
+    },
+    "conflagration": {
+      "name": "Conflagration",
+      "mp": 16,
+      "spell": true,
+      "target": "all_enemies",
+      "resolve": "charge",
+      "amount": "conflagration",
+      "element": "fire",
+      "area": true,
+      "summary": "Spend MP now. The spell lands when your gauge fills again. Damage during the wait cancels it. The MP stays spent."
+    },
+    "kindle": {
+      "name": "Kindle",
+      "mp": 8,
+      "spell": true,
+      "target": "one_enemy",
+      "resolve": "burn",
+      "amount": "kindle_tick",
+      "ticks": "kindle_ticks",
+      "element": "fire",
+      "area": false,
+      "summary": "Burn. Each time that enemy's gauge fills, about a quarter of Fire, four times."
+    },
+    "cinder": {
+      "name": "Cinder",
+      "mp": 0,
+      "spell": false,
+      "target": "one_enemy",
+      "resolve": "damage",
+      "amount": "cinder",
+      "element": "fire",
+      "area": false,
+      "presentation": "finger_snap",
+      "staff": false,
+      "basic": true,
+      "summary": "Snap your fingers. A flame hits one enemy. No MP. About a third of Fire. The Fire Mage's free basic attack."
+    },
+    "cat": {
+      "name": "Cat",
+      "mp": 0,
+      "spell": false,
+      "basic": true,
+      "target": "one_enemy",
+      "resolve": "damage",
+      "amount": "cinder",
+      "element": "",
+      "area": false,
+      "summary": "Her cat attacks one enemy. No MP. The Witch's free basic attack."
+    },
+    "clone": {
+      "name": "Clone",
+      "mp": 0,
+      "spell": false,
+      "basic": true,
+      "target": "one_enemy",
+      "resolve": "damage",
+      "amount": "cinder",
+      "element": "",
+      "area": false,
+      "summary": "A clone attacks one enemy. No MP. The Illusionist's free basic attack."
+    },
+    "knife": {
+      "name": "Knife",
+      "mp": 0,
+      "spell": false,
+      "basic": true,
+      "target": "one_enemy",
+      "resolve": "damage",
+      "amount": "cinder",
+      "element": "",
+      "area": false,
+      "summary": "A knife attack against one enemy. No MP. The Thief's free basic attack."
+    },
+    "hex": {
+      "name": "Hex",
+      "mp": 6,
+      "spell": true,
+      "target": "one_enemy",
+      "resolve": "hex",
+      "choices": ["slow", "silence", "blind"],
+      "area": false,
+      "summary": "Slow, Silence, or Blind. A new hex from you replaces the old one. Three of that enemy's gauge fills."
+    },
+    "dispel": {
+      "name": "Dispel",
+      "mp": 5,
+      "spell": true,
+      "target": "one_enemy",
+      "resolve": "dispel",
+      "area": false,
+      "summary": "Removes one boon. Encounter flags are not boons."
+    },
+    "polymorph": {
+      "name": "Polymorph",
+      "mp": 12,
+      "spell": true,
+      "target": "one_enemy",
+      "resolve": "polymorph",
+      "area": false,
+      "summary": "The zone rolls toad, sheep, chicken, rat, or crab. You do not pick the animal. Bosses refuse it."
+    },
+    "glower": {
+      "name": "Glower",
+      "mp": 4,
+      "spell": true,
+      "target": "one_enemy",
+      "resolve": "glower",
+      "area": false,
+      "summary": "The next damaging action against that enemy deals half again its result."
+    },
+    "unhex": {
+      "name": "Unhex",
+      "mp": 4,
+      "spell": true,
+      "target": "one_ally",
+      "resolve": "unhex",
+      "area": false,
+      "summary": "Removes one hex from an ally. Hit points stay where they are."
+    },
+    "image": {
+      "name": "Image",
+      "mp": 6,
+      "spell": true,
+      "target": "self",
+      "resolve": "image",
+      "area": false,
+      "summary": "Three charges. The next single-target hit on you misses and spends a charge. Area spells ignore this."
+    },
+    "double": {
+      "name": "Double",
+      "mp": 8,
+      "spell": true,
+      "target": "decoy_slot",
+      "resolve": "double",
+      "area": false,
+      "summary": "A decoy of yourself. Two decoys at most. It only braces."
+    },
+    "echo": {
+      "name": "Echo",
+      "mp": 10,
+      "spell": true,
+      "target": "other",
+      "resolve": "echo",
+      "area": false,
+      "summary": "A decoy wearing another combatant's sprite, snapped now. Appearance only. The nameplate says Image."
+    },
+    "redirect": {
+      "name": "Redirect",
+      "mp": 4,
+      "spell": true,
+      "target": "one_ally",
+      "resolve": "redirect",
+      "area": false,
+      "summary": "The next single-target hit on that ally goes to one of your decoys. With no decoy, the cast is refused and the gauge is not spent."
+    },
+    "steal": {
+      "name": "Steal",
+      "mp": 0,
+      "spell": false,
+      "target": "one_enemy",
+      "resolve": "steal",
+      "chance": "steal_chance",
+      "area": false,
+      "summary": "Roll the enemy's steal table. Success or fail, the gauge is spent."
+    },
+    "mug": {
+      "name": "Mug",
+      "mp": 0,
+      "spell": false,
+      "target": "one_enemy",
+      "resolve": "mug",
+      "amount": "mug",
+      "chance": "mug_steal_chance",
+      "area": false,
+      "summary": "A weak hit, about a third of Cinder, and a steal roll at a lower chance."
+    },
+    "use": {
+      "name": "Use",
+      "mp": 0,
+      "spell": false,
+      "target": "item",
+      "resolve": "use",
+      "area": false,
+      "summary": "Spend one stolen item. Bomb, potion, ether, or smoke."
+    },
+    "escape": {
+      "name": "Escape",
+      "mp": 0,
+      "spell": false,
+      "target": "encounter",
+      "resolve": "escape",
+      "area": false,
+      "summary": "A high chance to leave. Stolen items stay stolen. No corpse loot."
+    },
+    "wait": {
+      "name": "Wait",
+      "mp": 0,
+      "spell": false,
+      "target": "self",
+      "resolve": "wait",
+      "area": false,
+      "summary": "Spend the gauge and do nothing."
+    },
+    "run": {
+      "name": "Run",
+      "mp": 0,
+      "spell": false,
+      "target": "encounter",
+      "resolve": "run",
+      "area": false,
+      "summary": "Walk out of the fight. HP stays where it is."
+    },
+    "bite": {
+      "name": "Bite",
+      "mp": 0,
+      "spell": false,
+      "target": "one_ally",
+      "resolve": "damage",
+      "amount": "bite",
+      "element": "",
+      "area": false,
+      "summary": "A weak bite. No status."
+    },
+    "strike": {
+      "name": "Strike",
+      "mp": 0,
+      "spell": false,
+      "target": "one_ally",
+      "resolve": "damage",
+      "amount": "strike",
+      "element": "",
+      "area": false,
+      "summary": "The scavenger's single-target hit."
+    },
+    "ash_wave": {
+      "name": "Ash Wave",
+      "mp": 0,
+      "spell": false,
+      "target": "all_allies",
+      "resolve": "damage",
+      "amount": "ash_wave",
+      "element": "",
+      "area": true,
+      "summary": "Hits every ally. Image does not stop it."
+    },
+    "ash_hex": {
+      "name": "Ash Hex",
+      "mp": 0,
+      "spell": true,
+      "target": "one_ally",
+      "resolve": "hex",
+      "area": false,
+      "summary": "The scavenger's hex."
+    },
+    "nip": {
+      "name": "Nip",
+      "mp": 0,
+      "spell": false,
+      "target": "one_ally",
+      "resolve": "damage",
+      "amount": "nip",
+      "element": "",
+      "area": false,
+      "summary": "The only action of a polymorphed enemy."
+    },
+    "brace": {
+      "name": "Brace",
+      "mp": 0,
+      "spell": false,
+      "target": "self",
+      "resolve": "wait",
+      "area": false,
+      "summary": "A decoy spends its gauge and does nothing else."
+    }
+  },
+  "enemies": {
+    "ash_rat": {
+      "name": "Ash Rat",
+      "level": 1,
+      "sprite": "rat",
+      "hp": 32,
+      "mp": 0,
+      "speed": 6,
+      "polymorph": true,
+      "boons": [],
+      "ai_opening": "bite",
+      "ai_cycle": ["bite"],
+      "steal": [
+        {"item_id": "potion", "count": 1, "weight": 1, "flag": "extra"}
+      ]
+    },
+    "ash_scavenger": {
+      "name": "Ash Scavenger",
+      "level": 2,
+      "sprite": "ash_scavenger",
+      "hp": 140,
+      "mp": 0,
+      "speed": 8,
+      "polymorph": true,
+      "boons": [{"id": "ash_rush", "name": "Ash Rush"}],
+      "ai_opening": "ash_hex",
+      "ai_cycle": ["strike", "ash_wave", "strike", "ash_hex"],
+      "steal": [
+        {"item_id": "bomb", "count": 2, "weight": 3, "flag": "extra"},
+        {"item_id": "potion", "count": 2, "weight": 3, "flag": "extra"},
+        {"item_id": "ether", "count": 1, "weight": 2, "flag": "extra"},
+        {"item_id": "smoke", "count": 1, "weight": 2, "flag": "extra"}
+      ]
+    }
+  }
+}

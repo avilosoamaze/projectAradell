@@ -1,0 +1,1724 @@
+extends Node2D
+
+const RulesScript = preload("res://scripts/sim/rules.gd")
+const BattleMenu = preload("res://scripts/battle_menu.gd")
+
+var rules = RulesScript.new()
+var state: Dictionary = {}
+var in_fight := false
+var actors := {}
+var player: Node2D
+var foe: Node2D
+var field_foes: Array[Node2D] = []
+var map_size := Vector2.ZERO
+var mode := "move"
+var menu: Array = []
+var menu_index := 0
+var chosen_ability := ""
+var chosen_hex := ""
+var chosen_item := -1
+var menu_box: BattleMenu
+var log_label: Label
+var gauge_box: VBoxContainer
+var hint: Label
+var banner: Label
+var summary: Label
+var profile_panel: PanelContainer
+var profile_label: Label
+var profile_xp_bar: ProgressBar
+var pause_panel: PanelContainer
+var pause_page_main: VBoxContainer
+var pause_page_settings: VBoxContainer
+var pause_page_graphics: VBoxContainer
+var pause_page_sound: VBoxContainer
+var pause_page_confirm_title: VBoxContainer
+var pause_subpage := "main"
+var music_volume_slider: HSlider
+var banner_token := 0
+var fight_panel: PanelContainer
+var textures := {}
+const WALK_COLUMNS := 4
+const WALK_ROWS := 8
+const WALK_SHEETS: Array[String] = ["fire_mage", "witch", "illusionist", "thief"]
+# Sheet rows, matching tools/build_animations.py: S SE E NE N NW W SW.
+const FACING_ROWS: Array[int] = [2, 1, 0, 7, 6, 5, 4, 3]
+const PARTY_CASTS: Array[String] = [
+	"fire", "wildfire", "conflagration", "kindle", "cinder", "hex", "dispel",
+	"polymorph", "glower", "unhex", "image", "double", "echo", "redirect",
+	"mug", "bomb", "cat", "clone", "knife",
+]
+var walk_clock := 0.0
+var map_texture: Texture2D
+var battle_music: AudioStreamPlayer
+var battle_fade: Tween
+var battle_token := 0
+var field_music: AudioStreamPlayer
+var field_fade: Tween
+var field_token := 0
+const BATTLE_THEME := "res://audio/battle-theme.ogg"
+const FIELD_THEME := "res://audio/wasteland-field.ogg"
+const BATTLE_FADE_SEC := 1.4
+
+
+const ZONE_ID := "wasteland"
+
+
+func _ready() -> void:
+	Game.zone_id = ZONE_ID
+	_prepare_battle_music()
+	_prepare_field_music()
+	_build_map()
+	_build_hero()
+	_build_foe()
+	_apply_field_save()
+	_build_ui()
+	if Game.anim_preview:
+		_anim_preview()
+	elif Game.demo:
+		_demo()
+	_fade_field_in()
+
+
+func _build_map() -> void:
+	map_texture = Game.load_texture("res://art/map/wasteland-zone.png")
+	var ground: Texture2D = map_texture
+	var plate := Vector2(ground.get_width(), ground.get_height())
+	var cols := 3
+	var rows := 2
+	map_size = Vector2(plate.x * cols, plate.y * rows)
+	var tiles := Node2D.new()
+	tiles.name = "Ground"
+	add_child(tiles)
+	for y in rows:
+		for x in cols:
+			var sprite := Sprite2D.new()
+			sprite.texture = ground
+			sprite.centered = false
+			sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			sprite.position = Vector2(x * plate.x, y * plate.y)
+			tiles.add_child(sprite)
+	var world := Node2D.new()
+	world.name = "Actors"
+	world.y_sort_enabled = true
+	add_child(world)
+
+
+func _build_hero() -> void:
+	var cls: Dictionary = Game.class_def()
+	player = _make_actor("hero", str(cls["sprite"]), Vector2(220, 560), Game.hero_name)
+	var camera := Camera2D.new()
+	camera.position_smoothing_enabled = true
+	camera.position_smoothing_speed = 6.0
+	camera.limit_left = 0
+	camera.limit_top = 0
+	camera.limit_right = int(map_size.x)
+	camera.limit_bottom = int(map_size.y)
+	player.add_child(camera)
+	Game.bind_class_hp()
+	if Game.class_id != "":
+		player.position = Game.zone_position
+
+
+func _apply_field_save() -> void:
+	var remove: Array[Node2D] = []
+	for node in field_foes:
+		if defeated_foe_saved(str(node.name)):
+			remove.append(node)
+	for node in remove:
+		field_foes.erase(node)
+		actors.erase(node.name)
+		node.queue_free()
+
+
+func defeated_foe_saved(foe_name: String) -> bool:
+	return Game.defeated_foes.has(foe_name)
+
+
+func write_save() -> bool:
+	if player == null or Game.class_id == "":
+		return false
+	Game.zone_position = player.position
+	if not in_fight:
+		Game.inventory = _carry_inventory()
+	return Game.save_game(player.position, in_fight, state)
+
+
+func _persist_and_leave_title() -> void:
+	write_save()
+	get_tree().change_scene_to_file("res://scenes/title.tscn")
+
+
+func _build_foe() -> void:
+	var plate_w: int = map_texture.get_width()
+	# Eight level-1 ash rats, off the path, one encounter at a time.
+	var spots: Array[Vector2] = [
+		Vector2(640, 180),
+		Vector2(960, 720),
+		Vector2(1600, 200),
+		Vector2(2000, 740),
+		Vector2(2600, 200),
+		Vector2(520, 1100),
+		Vector2(1700, 1280),
+		Vector2(2800, 1200),
+	]
+	var index := 1
+	for spot in spots:
+		var rat := _make_actor("vermin_%d" % index, "rat", spot, "Ash Rat")
+		rat.set_meta("enemy_id", "ash_rat")
+		rat.set_meta("sprite_id", "rat")
+		_prepare_enemy_label(rat, "Ash Rat")
+		field_foes.append(rat)
+		index += 1
+	foe = _make_actor("scavenger", "ash_scavenger", Vector2(plate_w * 2 + 480, 560), "Ash Scavenger")
+	foe.set_meta("enemy_id", "ash_scavenger")
+	foe.set_meta("sprite_id", "ash_scavenger")
+	_prepare_enemy_label(foe, "Ash Scavenger")
+	field_foes.append(foe)
+
+
+func _enemy_record(enemy_id: String) -> Dictionary:
+	var enemies: Dictionary = rules.data.get("enemies", {})
+	if enemies.has(enemy_id) and enemies[enemy_id] is Dictionary:
+		return enemies[enemy_id]
+	return {}
+
+
+func _enemy_level(enemy_id: String) -> int:
+	var record := _enemy_record(enemy_id)
+	if record.has("level"):
+		return maxi(int(record["level"]), 1)
+	return 1
+
+
+func _enemy_title(enemy_id: String, actor_name: String) -> String:
+	var record := _enemy_record(enemy_id)
+	var shown := str(record.get("name", actor_name))
+	return "%s LV %d" % [shown, _enemy_level(enemy_id)]
+
+
+func _prepare_enemy_label(node: Node2D, actor_name: String) -> void:
+	node.set_meta("actor_name", actor_name)
+	var label: Label = node.get_node("Name")
+	label.text = _enemy_title(str(node.get_meta("enemy_id", "")), actor_name)
+	label.visible = false
+	label.size = Vector2(240, 24)
+	label.position.x = -120
+
+
+func _refresh_enemy_labels() -> void:
+	var nearest: Node2D = null
+	if not in_fight:
+		nearest = _nearest_foe()
+	for node in field_foes:
+		if not is_instance_valid(node):
+			continue
+		var label := node.get_node_or_null("Name") as Label
+		if label == null:
+			continue
+		var show := node == nearest
+		label.visible = show
+		if show:
+			label.text = _enemy_title(str(node.get_meta("enemy_id", "")), str(node.get_meta("actor_name", label.text)))
+
+
+func _nearest_foe() -> Node2D:
+	var best: Node2D = null
+	var best_d := 150.0
+	for node in field_foes:
+		if not is_instance_valid(node):
+			continue
+		var dist := player.position.distance_to(node.position)
+		if dist < best_d:
+			best = node
+			best_d = dist
+	return best
+
+
+func _combat_node(id: String) -> Node2D:
+	if id == "scavenger" and is_instance_valid(foe):
+		return foe
+	if actors.has(id):
+		return actors[id]
+	return null
+
+
+func _make_actor(id: String, sprite_id: String, pos: Vector2, actor_name: String) -> Node2D:
+	var node := Node2D.new()
+	node.name = id
+	node.position = pos
+	var shadow := Sprite2D.new()
+	shadow.name = "Shadow"
+	var body := Sprite2D.new()
+	body.name = "Body"
+	body.centered = false
+	body.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_apply_sprite(body, sprite_id)
+	var label := Label.new()
+	label.name = "Name"
+	label.text = actor_name
+	label.position = Vector2(-60, -_frame_size(body).y - 28)
+	label.size = Vector2(120, 24)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", 14)
+	label.add_theme_color_override("font_color", Color("f4e2c4"))
+	node.add_child(shadow)
+	node.add_child(body)
+	node.add_child(label)
+	$Actors.add_child(node)
+	actors[id] = node
+	return node
+
+
+func _tex_path(path: String) -> Texture2D:
+	if textures.has(path):
+		return textures[path]
+	textures[path] = Game.load_texture(path)
+	return textures[path]
+
+
+func _tex(sprite_id: String) -> Texture2D:
+	return _tex_path("res://art/sprites/%s.png" % sprite_id)
+
+
+func _apply_sprite(body: Sprite2D, sprite_id: String) -> void:
+	# Field bodies use the class plate sheet. The eight-row walk sheets from
+	# 7a18c93 draw the body off the feet, so the character clipped and vanished
+	# while crossing from one screen of the map to the next.
+	body.set_meta("sprite_id", sprite_id)
+	body.set_meta("showing_back", false)
+	body.texture = _tex(sprite_id)
+	body.hframes = 3 if WALK_SHEETS.has(sprite_id) else 1
+	body.vframes = 1
+	body.frame = 0
+	body.flip_h = false
+	body.offset = Vector2.ZERO
+	var size := _frame_size(body)
+	body.position = Vector2(-size.x * body.scale.x * 0.5, -size.y * body.scale.y)
+
+
+func _show_back(body: Sprite2D, on: bool) -> void:
+	var sprite_id := str(body.get_meta("sprite_id", ""))
+	if not WALK_SHEETS.has(sprite_id):
+		return
+	if bool(body.get_meta("showing_back", false)) == on:
+		return
+	body.set_meta("showing_back", on)
+	var frame := body.frame
+	if on:
+		body.texture = _tex_path("res://art/sprites/rear/%s.png" % sprite_id)
+	else:
+		body.texture = _tex(sprite_id)
+	body.hframes = 3
+	body.vframes = 1
+	body.frame = mini(frame, body.hframes - 1)
+
+
+func _frame_size(body: Sprite2D) -> Vector2:
+	var cols := maxi(body.hframes, 1)
+	var rows := maxi(body.vframes, 1)
+	return Vector2(body.texture.get_width() / float(cols), body.texture.get_height() / float(rows))
+
+
+func _build_ui() -> void:
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	var root := Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.theme = preload("res://scripts/ui_theme.gd").make()
+	layer.add_child(root)
+
+	hint = Label.new()
+	hint.position = Vector2(24, 16)
+	hint.size = Vector2(860, 64)
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.text = "Barren Wasteland\nArrows or WASD move. The plate is one screen. Z talks. Esc opens the pause menu."
+	root.add_child(hint)
+
+	var profile_button := Button.new()
+	profile_button.name = "ProfileButton"
+	profile_button.text = "Profile"
+	profile_button.position = Vector2(980, 12)
+	profile_button.size = Vector2(148, 40)
+	profile_button.focus_mode = Control.FOCUS_NONE
+	profile_button.pressed.connect(_toggle_profile)
+	root.add_child(profile_button)
+
+	profile_panel = PanelContainer.new()
+	profile_panel.name = "Profile"
+	profile_panel.position = Vector2(330, 150)
+	profile_panel.size = Vector2(490, 420)
+	profile_panel.visible = false
+	root.add_child(profile_panel)
+	var profile_box := VBoxContainer.new()
+	profile_box.add_theme_constant_override("separation", 8)
+	profile_panel.add_child(profile_box)
+	profile_label = Label.new()
+	profile_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	profile_label.custom_minimum_size = Vector2(450, 240)
+	profile_box.add_child(profile_label)
+	profile_xp_bar = ProgressBar.new()
+	profile_xp_bar.name = "XpBar"
+	profile_xp_bar.show_percentage = false
+	profile_xp_bar.custom_minimum_size = Vector2(450, 18)
+	profile_box.add_child(profile_xp_bar)
+	var save_row := HBoxContainer.new()
+	save_row.add_theme_constant_override("separation", 12)
+	profile_box.add_child(save_row)
+	var save_profile := Button.new()
+	save_profile.text = "Save"
+	save_profile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	save_profile.pressed.connect(_save_from_profile)
+	save_row.add_child(save_profile)
+	var save_exit := Button.new()
+	save_exit.text = "Save and Exit"
+	save_exit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	save_exit.pressed.connect(_save_and_exit_from_profile)
+	save_row.add_child(save_exit)
+	var close_profile := Button.new()
+	close_profile.text = "Close"
+	close_profile.pressed.connect(_close_profile)
+	profile_box.add_child(close_profile)
+
+	_build_pause_menu(root)
+
+	banner = Label.new()
+	banner.position = Vector2(280, 120)
+	banner.size = Vector2(600, 80)
+	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	banner.add_theme_font_size_override("font_size", 28)
+	banner.add_theme_color_override("font_color", Color("f0c36a"))
+	banner.visible = false
+	root.add_child(banner)
+
+	fight_panel = PanelContainer.new()
+	fight_panel.position = Vector2(16, 620)
+	fight_panel.size = Vector2(1120, 228)
+	fight_panel.visible = false
+	root.add_child(fight_panel)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	fight_panel.add_child(row)
+	gauge_box = VBoxContainer.new()
+	gauge_box.custom_minimum_size = Vector2(420, 0)
+	row.add_child(gauge_box)
+	var mid := VBoxContainer.new()
+	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(mid)
+	log_label = Label.new()
+	log_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	log_label.custom_minimum_size = Vector2(360, 140)
+	mid.add_child(log_label)
+	summary = Label.new()
+	summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	summary.add_theme_color_override("font_color", Color("f0c36a"))
+	mid.add_child(summary)
+	menu_box = BattleMenu.new()
+	menu_box.name = "BattleMenu"
+	menu_box.summary = summary
+	menu_box.custom_minimum_size = Vector2(280, 0)
+	menu_box.activated.connect(_activate)
+	row.add_child(menu_box)
+
+
+func _process(delta: float) -> void:
+	_refresh_profile_xp_if_open()
+	if in_fight:
+		if state.is_empty():
+			return
+		var events: Array = rules.advance(state, delta)
+		_play(events)
+		_refresh_gauges()
+		_bob(false)
+		_tick_poses()
+		_tick_status()
+		return
+	_move(delta)
+	_tick_poses()
+	_tick_status()
+
+
+func _move(delta: float) -> void:
+	if preview_driving:
+		return
+	var x := 0.0
+	var y := 0.0
+	if Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_A) or Input.is_action_pressed("ui_left"):
+		x -= 1.0
+	if Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D) or Input.is_action_pressed("ui_right"):
+		x += 1.0
+	if Input.is_key_pressed(KEY_UP) or Input.is_key_pressed(KEY_W) or Input.is_action_pressed("ui_up"):
+		y -= 1.0
+	if Input.is_key_pressed(KEY_DOWN) or Input.is_key_pressed(KEY_S) or Input.is_action_pressed("ui_down"):
+		y += 1.0
+	var moving := x != 0.0 or y != 0.0
+	if moving:
+		var speed := float(Game.class_def()["map_speed"])
+		var step := Vector2(x, y).normalized() * speed * delta
+		player.position += step
+		player.position.x = clampf(player.position.x, 24, map_size.x - 24)
+		player.position.y = clampf(player.position.y, 48, map_size.y - 24)
+		var body: Sprite2D = player.get_node("Body")
+		# Up, including the up-left and up-right diagonals, uses the back walk.
+		# Straight left and right, and the down diagonals, keep the front turn.
+		if y < 0.0:
+			body.flip_h = false
+			_show_back(body, true)
+		elif x < 0.0:
+			body.flip_h = true
+			_show_back(body, false)
+		elif x > 0.0:
+			body.flip_h = false
+			_show_back(body, false)
+		else:
+			_show_back(body, false)
+		_step_walk(body, delta)
+		Game.walk_outside_combat(delta, true)
+	else:
+		walk_clock = 0.0
+		var idle: Sprite2D = player.get_node("Body")
+		if idle.hframes > 1 and idle.vframes <= 1:
+			idle.frame = 0
+	_bob(moving)
+	_refresh_enemy_labels()
+	var nearest := _nearest_foe()
+	var hp_line := _hp_line()
+	if str(state.get("phase", "")) == "victory" or str(state.get("phase", "")) == "escaped":
+		hint.text = "Barren Wasteland\n%s\nZ fights again. Esc opens the pause menu." % hp_line
+	elif nearest != null:
+		var met: Label = nearest.get_node("Name")
+		hint.text = "%s\n%s\nZ to fight. Esc opens the pause menu." % [met.text, hp_line]
+	else:
+		hint.text = "Barren Wasteland\n%s\nArrows or WASD move. Esc opens the pause menu." % hp_line
+
+
+func _bob(moving: bool) -> void:
+	for id in actors.keys():
+		var node: Node2D = actors[id]
+		if node == null or not is_instance_valid(node):
+			continue
+		var body: Sprite2D = node.get_node_or_null("Body")
+		if body == null or body.texture == null:
+			continue
+		var size := _frame_size(body)
+		body.position = Vector2(-size.x * body.scale.x * 0.5, -size.y * body.scale.y)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_ESCAPE and not in_fight:
+			if pause_panel != null and pause_panel.visible:
+				_pause_handle_escape()
+				return
+			if profile_panel != null and profile_panel.visible:
+				_close_profile()
+				return
+			_open_pause_menu()
+			return
+		if not in_fight and (event.keycode == KEY_Z or event.keycode == KEY_ENTER or event.keycode == KEY_SPACE):
+			var nearest := _nearest_foe()
+			if nearest != null:
+				foe = nearest
+				start_fight()
+			return
+		if not in_fight:
+			return
+		if event.keycode == KEY_ESCAPE or event.keycode == KEY_X:
+			_back_menu()
+		elif event.keycode == KEY_UP or event.keycode == KEY_W:
+			_move_menu(-1)
+		elif event.keycode == KEY_DOWN or event.keycode == KEY_S:
+			_move_menu(1)
+		elif event.keycode == KEY_Z or event.keycode == KEY_ENTER or event.keycode == KEY_SPACE:
+			_activate(menu_index)
+
+
+func _hp_line() -> String:
+	Game.bind_class_hp()
+	var line := "Lv %d   HP %d/%d" % [Game.level, Game.hp, Game.hp_max]
+	if Game.hp < Game.hp_max:
+		if Game.walk_regen < Game.WALK_REGEN_DELAY:
+			var left := int(Game.WALK_REGEN_DELAY - Game.walk_regen) + 1
+			line += "  ·  recovers after %ds of walking" % left
+		else:
+			line += "  ·  recovering while you walk"
+	return line
+
+
+func start_fight() -> void:
+	var seed_value := randi()
+	Game.bind_class_hp()
+	var enemy_id := str(foe.get_meta("enemy_id", "ash_scavenger"))
+	var sprite_id := str(foe.get_meta("sprite_id", "ash_scavenger"))
+	Game.bind_class_mp()
+	state = rules.new_encounter(Game.hero_name, Game.class_id, Game.inventory.duplicate(), seed_value, Game.hp, Game.mp, enemy_id)
+	in_fight = true
+	_refresh_enemy_labels()
+	fight_panel.visible = true
+	banner.visible = false
+	mode = "wait_gauge"
+	_dismiss_banner()
+	_set_body("hero", str(Game.class_def()["sprite"]))
+	_set_body("scavenger", sprite_id)
+	_play(rules.advance(state, 0.0))
+	_refresh_gauges()
+	if in_fight and mode == "wait_gauge":
+		_show_run()
+	_fade_field_out()
+	_fade_battle_in()
+
+
+func _move_menu(step: int) -> void:
+	if menu.is_empty() or mode == "done":
+		return
+	var guard := 0
+	while guard < menu.size():
+		menu_index = (menu_index + step + menu.size()) % menu.size()
+		if bool(menu[menu_index]["enabled"]):
+			break
+		guard += 1
+	_paint_menu()
+
+
+func _back_menu() -> void:
+	if mode == "targets" or mode == "hex" or mode == "items":
+		chosen_ability = ""
+		chosen_hex = ""
+		chosen_item = -1
+		_open_abilities()
+
+
+func _activate(index: int) -> void:
+	if index < 0 or index >= menu.size():
+		return
+	if not bool(menu[index]["enabled"]):
+		return
+	menu_index = index
+	var entry: Dictionary = menu[index]
+	match mode:
+		"wait_gauge", "abilities":
+			chosen_ability = str(entry["id"])
+			var ability: Dictionary = rules.data["abilities"][chosen_ability]
+			if chosen_ability == "hex":
+				_open_hex()
+			elif chosen_ability == "use":
+				_open_items()
+			elif str(ability["target"]) == "self" or str(ability["target"]) == "decoy_slot" or str(ability["target"]) == "encounter" or str(ability["target"]) == "all_enemies":
+				_commit([])
+			else:
+				_open_targets()
+		"hex":
+			chosen_hex = str(entry["id"])
+			_open_targets()
+		"items":
+			chosen_item = int(entry["id"])
+			var item_id := str(state["combatants"]["hero"]["inventory"][chosen_item])
+			var item: Dictionary = rules.data["items"][item_id]
+			if str(item["target"]) == "one_enemy" or str(item["target"]) == "one_ally":
+				_open_item_targets(str(item["target"]))
+			else:
+				_commit([])
+		"targets":
+			_commit([str(entry["id"])])
+
+
+func _run_entry() -> Dictionary:
+	return {
+		"id": "run",
+		"label": "Run",
+		"enabled": true,
+		"summary": "Walk out of the fight. HP stays where it is.",
+	}
+
+
+func _show_run() -> void:
+	mode = "wait_gauge"
+	menu = [_run_entry()]
+	menu_index = 0
+	_paint_menu()
+
+
+func _open_abilities() -> void:
+	if str(state.get("waiting_on", "")) != "hero":
+		_show_run()
+		return
+	mode = "abilities"
+	menu = []
+	var hero: Dictionary = state["combatants"]["hero"]
+	var ids: Array = (Game.class_def()["abilities"] as Array).duplicate()
+	ids.append("wait")
+	ids.append("run")
+	for ability_id in ids:
+		var ability: Dictionary = rules.data["abilities"][str(ability_id)]
+		var enabled := true
+		var reason := ""
+		if rules._silenced(hero) and bool(ability.get("spell", false)):
+			enabled = false
+			reason = " silenced"
+		elif int(hero["mp"]) < int(ability.get("mp", 0)):
+			enabled = false
+			reason = " no MP"
+		elif str(ability_id) == "use" and (hero["inventory"] as Array).is_empty():
+			enabled = false
+			reason = " empty"
+		var cost := ""
+		if int(ability.get("mp", 0)) > 0:
+			cost = "  %d MP" % int(ability.get("mp", 0))
+		menu.append({
+			"id": str(ability_id),
+			"label": "%s%s%s" % [str(ability["name"]), cost, reason],
+			"enabled": enabled,
+			"summary": str(ability["summary"]),
+		})
+	menu_index = 0
+	_paint_menu()
+
+
+func _open_hex() -> void:
+	mode = "hex"
+	menu = []
+	for kind in ["slow", "silence", "blind"]:
+		menu.append({"id": kind, "label": kind.capitalize(), "enabled": true, "summary": "Hex: %s." % kind})
+	menu_index = 0
+	_paint_menu()
+
+
+func _open_items() -> void:
+	mode = "items"
+	menu = []
+	var bag: Array = state["combatants"]["hero"]["inventory"]
+	for i in bag.size():
+		var item: Dictionary = rules.data["items"][str(bag[i])]
+		menu.append({"id": i, "label": str(item["name"]), "enabled": true, "summary": str(item["summary"])})
+	menu_index = 0
+	_paint_menu()
+
+
+func _open_targets() -> void:
+	mode = "targets"
+	menu = []
+	var ids: Array = rules.legal_targets(state, "hero", chosen_ability)
+	for id in ids:
+		menu.append({"id": str(id), "label": _target_label(str(id)), "enabled": true, "summary": "Choose a target."})
+	menu_index = 0
+	_paint_menu()
+
+
+func _open_item_targets(kind: String) -> void:
+	mode = "targets"
+	menu = []
+	for id in state["combatants"].keys():
+		var actor: Dictionary = state["combatants"][id]
+		if not bool(actor["alive"]):
+			continue
+		var ok := false
+		if kind == "one_enemy" and str(actor["side"]) == "enemy" and not bool(actor["is_decoy"]):
+			ok = true
+		if kind == "one_ally" and str(actor["side"]) == "party":
+			ok = true
+		if ok:
+			menu.append({"id": str(id), "label": _target_label(str(id)), "enabled": true, "summary": "Choose a target."})
+	menu_index = 0
+	_paint_menu()
+
+
+func _target_label(id: String) -> String:
+	var actor: Dictionary = state["combatants"][id]
+	if str(actor.get("form", "")) != "":
+		return "%s (%s)" % [str(actor["form"]).capitalize(), str(actor["name"])]
+	if bool(actor["is_decoy"]):
+		return "Image"
+	return str(actor["name"])
+
+
+func _commit(targets: Array) -> void:
+	var extra := {}
+	if chosen_hex != "":
+		extra["hex"] = chosen_hex
+	if chosen_item >= 0:
+		extra["item_index"] = chosen_item
+	var result: Dictionary = rules.act(state, "hero", chosen_ability, targets, extra)
+	_play(result.get("events", []))
+	if not bool(result["ok"]):
+		summary.text = str(result["error"])
+		return
+	chosen_ability = ""
+	chosen_hex = ""
+	chosen_item = -1
+	_play(rules.advance(state, 0.0))
+	_refresh_gauges()
+	if str(state["phase"]) == "fight" and str(state["waiting_on"]) == "hero":
+		_open_abilities()
+	elif in_fight:
+		_show_run()
+	else:
+		mode = "done"
+		menu = []
+		_paint_menu()
+
+
+func _play(events: Array) -> void:
+	for event in events:
+		var kind := str(event.get("type", ""))
+		if kind == "log":
+			pass
+		elif kind == "form":
+			_set_body(str(event["id"]), str(event["animal"]))
+		elif kind == "unform":
+			if actors.has(str(event["id"])):
+				var sprite_id := str(state["combatants"][str(event["id"])]["sprite"])
+				_set_body(str(event["id"]), sprite_id)
+		elif kind == "spawn":
+			_spawn_image(str(event["id"]), str(event["sprite"]))
+		elif kind == "down":
+			var fallen := _combat_node(str(event["id"]))
+			if fallen == null:
+				pass
+			elif str(event["id"]) != "hero" and str(event["id"]) != "scavenger":
+				fallen.queue_free()
+				actors.erase(str(event["id"]))
+			else:
+				fallen.modulate = Color(0.45, 0.45, 0.45)
+		elif kind == "victory" or kind == "defeat" or kind == "escape":
+			_end_fight(kind)
+		_present(event)
+	if in_fight or fight_panel.visible:
+		_refresh_log()
+		_refresh_gauges()
+		if mode == "wait_gauge" and str(state.get("waiting_on", "")) == "hero" and str(state.get("phase", "")) == "fight":
+			_open_abilities()
+
+
+func _end_fight(kind: String) -> void:
+	_fade_battle_out()
+	_fade_field_in()
+	in_fight = false
+	mode = "done"
+	Game.inventory = _carry_inventory()
+	var hero: Dictionary = state["combatants"]["hero"]
+	Game.note_hp(int(hero["hp"]), int(hero["hp_max"]))
+	Game.note_mp(int(hero["mp"]), int(hero.get("mp_max", Game.mp_max)))
+	var fallen_name := str(state["combatants"]["scavenger"]["name"])
+	if kind == "victory":
+		Game.grant_xp(_victory_xp())
+		_show_result("%s falls." % fallen_name)
+		_remove_dead_rat()
+	elif kind == "escape":
+		_show_result("You leave the fight. HP stays at %d." % Game.hp)
+	else:
+		_show_result("You fall in the ash.")
+	fight_panel.visible = false
+	if is_instance_valid(foe):
+		foe.modulate = Color(1, 1, 1)
+
+
+func _show_result(text: String) -> void:
+	banner_token += 1
+	var token := banner_token
+	banner.text = text
+	banner.visible = true
+	var timer := get_tree().create_timer(2.4)
+	timer.timeout.connect(func() -> void:
+		if token != banner_token or not is_instance_valid(banner):
+			return
+		banner.visible = false
+		banner.text = ""
+	)
+
+
+func _dismiss_banner() -> void:
+	banner_token += 1
+	if banner != null:
+		banner.visible = false
+		banner.text = ""
+
+
+func _remove_dead_rat() -> void:
+	if not is_instance_valid(foe):
+		return
+	if str(foe.get_meta("enemy_id", "")) != "ash_rat":
+		return
+	var rat_id := str(foe.name)
+	if not Game.defeated_foes.has(rat_id):
+		Game.defeated_foes.append(rat_id)
+	field_foes.erase(foe)
+	actors.erase(rat_id)
+	foe.queue_free()
+
+
+func _toggle_profile() -> void:
+	if profile_panel.visible:
+		_close_profile()
+	else:
+		_open_profile()
+
+
+func _open_profile() -> void:
+	profile_label.text = _profile_text()
+	_apply_xp_bar()
+	profile_panel.visible = true
+	profile_panel.set_meta("shown_xp", Game.xp)
+	profile_panel.set_meta("shown_level", Game.level)
+
+
+func _close_profile() -> void:
+	profile_panel.visible = false
+
+
+func _build_pause_menu(root: Control) -> void:
+	pause_panel = PanelContainer.new()
+	pause_panel.name = "PauseMenu"
+	pause_panel.position = Vector2(330, 120)
+	pause_panel.size = Vector2(490, 440)
+	pause_panel.visible = false
+	root.add_child(pause_panel)
+
+	pause_page_main = _pause_page_shell()
+	pause_panel.add_child(pause_page_main)
+	_pause_add_heading(pause_page_main, "Paused")
+	_pause_add_menu_button(pause_page_main, "Settings", _pause_open_settings)
+	_pause_add_menu_button(pause_page_main, "Graphics options", _pause_open_graphics)
+	_pause_add_menu_button(pause_page_main, "Sound options", _pause_open_sound)
+	_pause_add_menu_button(pause_page_main, "Save and Exit", _pause_save_and_exit)
+	_pause_add_menu_button(pause_page_main, "Back to Title", _pause_confirm_back_to_title)
+	_pause_add_menu_button(pause_page_main, "Resume", _close_pause_menu)
+
+	pause_page_settings = _pause_page_shell()
+	pause_panel.add_child(pause_page_settings)
+	pause_page_settings.visible = false
+	_pause_add_heading(pause_page_settings, "Settings")
+	var settings_note := Label.new()
+	settings_note.text = "Sound and graphics each have their own pause menu entries."
+	settings_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	settings_note.custom_minimum_size = Vector2(440, 80)
+	pause_page_settings.add_child(settings_note)
+	_pause_add_menu_button(pause_page_settings, "Sound options", _pause_open_sound)
+	_pause_add_menu_button(pause_page_settings, "Graphics options", _pause_open_graphics)
+	_pause_add_menu_button(pause_page_settings, "Back", _pause_show_main)
+
+	pause_page_graphics = _pause_page_shell()
+	pause_panel.add_child(pause_page_graphics)
+	pause_page_graphics.visible = false
+	_pause_add_heading(pause_page_graphics, "Graphics options")
+	var graphics_note := Label.new()
+	graphics_note.text = "No extra graphics options in this prototype yet."
+	graphics_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	graphics_note.custom_minimum_size = Vector2(440, 60)
+	pause_page_graphics.add_child(graphics_note)
+	_pause_add_menu_button(pause_page_graphics, "Back", _pause_show_main)
+
+	pause_page_sound = _pause_page_shell()
+	pause_panel.add_child(pause_page_sound)
+	pause_page_sound.visible = false
+	_pause_add_heading(pause_page_sound, "Sound options")
+	var volume_caption := Label.new()
+	volume_caption.text = "Music volume (title, wasteland, battle)"
+	volume_caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	pause_page_sound.add_child(volume_caption)
+	music_volume_slider = HSlider.new()
+	music_volume_slider.min_value = 0.0
+	music_volume_slider.max_value = 100.0
+	music_volume_slider.step = 1.0
+	music_volume_slider.tick_count = 0
+	music_volume_slider.value = float(Game.get_music_volume())
+	music_volume_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	music_volume_slider.value_changed.connect(_on_music_volume_changed)
+	pause_page_sound.add_child(music_volume_slider)
+	var mute_music := Button.new()
+	mute_music.text = "Mute"
+	mute_music.pressed.connect(_on_music_mute_pressed)
+	pause_page_sound.add_child(mute_music)
+	_pause_add_menu_button(pause_page_sound, "Back", _pause_show_main)
+
+	pause_page_confirm_title = _pause_page_shell()
+	pause_panel.add_child(pause_page_confirm_title)
+	pause_page_confirm_title.visible = false
+	_pause_add_heading(pause_page_confirm_title, "Back to Title")
+	var confirm_note := Label.new()
+	confirm_note.text = "Leave for the title screen without saving?"
+	confirm_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	confirm_note.custom_minimum_size = Vector2(440, 48)
+	pause_page_confirm_title.add_child(confirm_note)
+	_pause_add_menu_button(pause_page_confirm_title, "Yes, leave without saving", _pause_leave_title_unsaved)
+	_pause_add_menu_button(pause_page_confirm_title, "No", _pause_show_main)
+
+
+func _pause_page_shell() -> VBoxContainer:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 12)
+	return box
+
+
+func _pause_add_heading(box: VBoxContainer, text: String) -> void:
+	var heading := Label.new()
+	heading.text = text
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	heading.add_theme_font_size_override("font_size", 28)
+	heading.add_theme_color_override("font_color", Color("f0c36a"))
+	box.add_child(heading)
+
+
+func _pause_add_menu_button(box: VBoxContainer, text: String, callback: Callable) -> void:
+	var button := Button.new()
+	button.text = text
+	button.pressed.connect(callback)
+	box.add_child(button)
+
+
+func _pause_show_page(page: VBoxContainer, subpage: String) -> void:
+	for node in [pause_page_main, pause_page_settings, pause_page_graphics, pause_page_sound, pause_page_confirm_title]:
+		if node != null:
+			node.visible = node == page
+	pause_subpage = subpage
+
+
+func _pause_show_main() -> void:
+	_pause_show_page(pause_page_main, "main")
+
+
+func _open_pause_menu() -> void:
+	if profile_panel != null and profile_panel.visible:
+		_close_profile()
+	_pause_show_main()
+	pause_panel.visible = true
+
+
+func _close_pause_menu() -> void:
+	if pause_panel != null:
+		pause_panel.visible = false
+	pause_subpage = "main"
+	_pause_show_main()
+
+
+func _pause_handle_escape() -> void:
+	if pause_subpage == "main":
+		_close_pause_menu()
+	else:
+		_pause_show_main()
+
+
+func _pause_open_settings() -> void:
+	_pause_show_page(pause_page_settings, "settings")
+
+
+func _pause_open_graphics() -> void:
+	_pause_show_page(pause_page_graphics, "graphics")
+
+
+func _pause_open_sound() -> void:
+	if music_volume_slider != null:
+		music_volume_slider.value = float(Game.get_music_volume())
+	_pause_show_page(pause_page_sound, "sound")
+
+
+func _pause_confirm_back_to_title() -> void:
+	_pause_show_page(pause_page_confirm_title, "confirm_title")
+
+
+func _pause_save_and_exit() -> void:
+	if not write_save():
+		push_error("Save failed before exit.")
+		return
+	_close_pause_menu()
+	get_tree().change_scene_to_file("res://scenes/title.tscn")
+
+
+func _pause_leave_title_unsaved() -> void:
+	_close_pause_menu()
+	get_tree().change_scene_to_file("res://scenes/title.tscn")
+
+
+func _on_music_volume_changed(value: float) -> void:
+	Game.set_music_volume(int(value))
+
+
+func _on_music_mute_pressed() -> void:
+	Game.mute_music()
+	if music_volume_slider != null:
+		music_volume_slider.value = 0.0
+
+
+func _save_from_profile() -> void:
+	var ok := write_save()
+	var base := _profile_text()
+	profile_label.text = base + ("\n\nSaved." if ok else "\n\nSave failed.")
+
+
+func _save_and_exit_from_profile() -> void:
+	if not write_save():
+		var base := _profile_text()
+		profile_label.text = base + "\n\nSave failed."
+		return
+	get_tree().change_scene_to_file("res://scenes/title.tscn")
+
+
+func _profile_text() -> String:
+	Game.bind_class_hp()
+	var cls: Dictionary = Game.class_def()
+	var hp_now := Game.hp
+	var mp_now := Game.mp
+	var mp_max := Game.mp_max
+	Game.bind_class_mp()
+	if in_fight and state.has("combatants") and state["combatants"].has("hero"):
+		var hero: Dictionary = state["combatants"]["hero"]
+		hp_now = int(hero["hp"])
+		mp_now = int(hero["mp"])
+		mp_max = int(hero.get("mp_max", mp_max))
+	return "%s\n%s\n\nLevel  %d\nXP  %d / %d\nHP  %d/%d\nMP  %d/%d\nGauge speed  %d\nWalk speed  %d" % [
+		Game.hero_name,
+		str(cls["name"]),
+		Game.level,
+		Game.xp,
+		Game.xp_to_next_level(),
+		hp_now,
+		Game.hp_max,
+		mp_now,
+		mp_max,
+		int(cls["speed"]),
+		int(cls["map_speed"]),
+	]
+
+
+func _apply_xp_bar() -> void:
+	if profile_xp_bar == null:
+		return
+	var need := maxi(Game.xp_to_next_level(), 1)
+	profile_xp_bar.max_value = need
+	profile_xp_bar.value = mini(Game.xp, need)
+
+
+func _refresh_profile_xp_if_open() -> void:
+	if profile_panel == null or not profile_panel.visible:
+		return
+	if int(profile_panel.get_meta("shown_xp", -1)) == Game.xp and int(profile_panel.get_meta("shown_level", -1)) == Game.level:
+		return
+	profile_label.text = _profile_text()
+	_apply_xp_bar()
+	profile_panel.set_meta("shown_xp", Game.xp)
+	profile_panel.set_meta("shown_level", Game.level)
+
+
+## Level-1 on-level fights grant 3 XP. The amount scales with (level + 5) squared.
+## An enemy with no level counts as the character's level.
+func _victory_xp() -> int:
+	var fight_level := Game.level
+	if state.has("combatants") and state["combatants"].has("scavenger"):
+		var enemy_id := str(state["combatants"]["scavenger"].get("enemy_id", ""))
+		var enemies: Dictionary = Game.rules_data.get("enemies", {})
+		if enemies.has(enemy_id) and (enemies[enemy_id] as Dictionary).has("level"):
+			fight_level = int((enemies[enemy_id] as Dictionary)["level"])
+	return Game.xp_for_on_level_fight(fight_level)
+
+
+func _carry_inventory() -> Array:
+	if state.is_empty() or not state["combatants"].has("hero"):
+		return Game.inventory
+	return (state["combatants"]["hero"]["inventory"] as Array).duplicate()
+
+
+func _spawn_image(id: String, sprite_id: String) -> void:
+	var spot := player.position + Vector2(70 + actors.size() * 36, 20)
+	var node := _make_actor(id, sprite_id, spot, "Image")
+	node.get_node("Body").modulate = Color(0.62, 0.82, 1.0, 0.9)
+	node.get_node("Name").text = "Image"
+
+
+func _facing_row(dir: Vector2) -> int:
+	if dir.length_squared() < 0.0001:
+		return 0
+	# 0 is east. Sectors are centered on the eight directions the zone allows.
+	var shifted := fposmod(dir.angle() + PI / 8.0, TAU)
+	var sector := mini(7, int(shifted / (TAU / 8.0)))
+	return FACING_ROWS[sector]
+
+
+func _pose_active(body: Sprite2D) -> bool:
+	return body.has_meta("pose_until") and Time.get_ticks_msec() < int(body.get_meta("pose_until"))
+
+
+func _step_walk(body: Sprite2D, delta: float, dir: Vector2 = Vector2.ZERO) -> void:
+	if body.vframes >= WALK_ROWS and body.hframes >= WALK_COLUMNS:
+		var row := _facing_row(dir)
+		body.set_meta("facing", row)
+		body.flip_h = false
+		if _pose_active(body):
+			return
+		walk_clock += delta
+		var sequence: Array[int] = [1, 0, 2, 0]
+		body.frame_coords = Vector2i(sequence[int(walk_clock * 8.0) % sequence.size()], row)
+		return
+	if body.hframes <= 1:
+		return
+	walk_clock += delta
+	var legacy: Array[int] = [1, 0, 2, 0]
+	body.frame = legacy[int(walk_clock * 8.0) % legacy.size()]
+
+
+func _tick_poses() -> void:
+	var now := Time.get_ticks_msec()
+	for id in actors.keys():
+		var node: Node2D = actors[id]
+		if node == null or not is_instance_valid(node):
+			continue
+		var body: Sprite2D = node.get_node_or_null("Body")
+		if body == null or body.hframes < WALK_COLUMNS or body.vframes < WALK_ROWS:
+			continue
+		if _pose_active(body):
+			body.frame_coords = Vector2i(3, int(body.get_meta("facing", 0)))
+		elif body.has_meta("pose_until"):
+			body.remove_meta("pose_until")
+			body.frame_coords = Vector2i(0, int(body.get_meta("facing", 0)))
+
+
+func _set_body(id: String, sprite_id: String) -> void:
+	var node := _combat_node(id)
+	if node == null:
+		return
+	var body: Sprite2D = node.get_node("Body")
+	_apply_sprite(body, sprite_id)
+	body.modulate = Color(0.62, 0.82, 1.0, 0.9) if id.begins_with("image_") else Color(1, 1, 1)
+
+
+func _actor_point(id: String) -> Vector2:
+	var node := _combat_node(id)
+	if node != null:
+		return node.position + Vector2(0, -48)
+	return player.position
+
+
+func _fx_texture(sheet: String) -> Texture2D:
+	return _tex_path("res://art/sprites/fx/%s.png" % sheet)
+
+
+func _set_fx_frame(value: float, sprite: Sprite2D) -> void:
+	if is_instance_valid(sprite):
+		sprite.frame = mini(sprite.hframes - 1, int(value))
+
+
+func _spawn_fx(sheet: String, pos: Vector2, life: float = 0.42) -> Sprite2D:
+	var sprite := Sprite2D.new()
+	sprite.texture = _fx_texture(sheet)
+	sprite.hframes = 4
+	sprite.frame = 0
+	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	sprite.position = pos
+	sprite.z_index = 20
+	if sheet == "glower":
+		sprite.scale = Vector2(2, 2)
+	add_child(sprite)
+	var tween := create_tween()
+	tween.tween_method(_set_fx_frame.bind(sprite), 0.0, 3.99, life)
+	tween.tween_callback(sprite.queue_free)
+	return sprite
+
+
+func _bolt(sheet: String, start: Vector2, end: Vector2) -> void:
+	var sprite := _spawn_fx(sheet, start, 0.4)
+	var tween := create_tween()
+	tween.tween_property(sprite, "position", end, 0.22)
+
+
+func _flash(id: String, color: Color) -> void:
+	var node := _combat_node(id)
+	if node == null:
+		return
+	var body: Sprite2D = node.get_node_or_null("Body")
+	if body == null:
+		return
+	var base := body.modulate
+	var tween := create_tween()
+	tween.tween_property(body, "modulate", color, 0.06)
+	tween.tween_property(body, "modulate", base, 0.18)
+
+
+func _face_stand(id: String, toward: Vector2) -> void:
+	var node := _combat_node(id)
+	if node == null:
+		return
+	var body: Sprite2D = node.get_node("Body")
+	if body.vframes < WALK_ROWS:
+		return
+	var row := _facing_row(toward - node.position)
+	body.set_meta("facing", row)
+	body.frame_coords = Vector2i(0, row)
+
+
+func _strike_pose(id: String, toward: Vector2) -> void:
+	var node := _combat_node(id)
+	if node == null:
+		return
+	var body: Sprite2D = node.get_node("Body")
+	var dest := toward
+	if body.vframes >= WALK_ROWS:
+		var row := _facing_row(dest - node.position)
+		body.set_meta("facing", row)
+		body.set_meta("pose_until", Time.get_ticks_msec() + 380)
+		body.frame_coords = Vector2i(3, row)
+	var step: Vector2 = dest - node.position
+	if step.length_squared() < 1.0:
+		step = Vector2.RIGHT
+	var tween := create_tween()
+	tween.tween_property(body, "offset", step.normalized() * 14.0, 0.08)
+	tween.tween_property(body, "offset", Vector2.ZERO, 0.16)
+
+
+func _spell_of(event: Dictionary) -> String:
+	var label := str(event.get("label", ""))
+	if label == "Bomb":
+		return "bomb"
+	var ability := str(event.get("ability", ""))
+	if ability != "":
+		return ability
+	match label:
+		"Fire":
+			return "fire"
+		"Wildfire":
+			return "wildfire"
+		"Cinder":
+			return "cinder"
+		"Conflagration":
+			return "conflagration"
+		"Burn":
+			return "kindle"
+		"Bomb":
+			return "bomb"
+		"Strike":
+			return "strike"
+		"Mug":
+			return "mug"
+		"Ash Wave":
+			return "ash_wave"
+	if label.ends_with("nips"):
+		return "nip"
+	return ""
+
+
+func _caster_of(spell: String) -> String:
+	if PARTY_CASTS.has(spell):
+		return "hero"
+	return "scavenger"
+
+
+func _present(event: Dictionary) -> void:
+	var kind := str(event.get("type", ""))
+	if kind == "" or kind == "log" or kind == "ready":
+		return
+	var spell := _spell_of(event)
+	var target := str(event.get("id", ""))
+	if kind == "damage" or kind == "form_damage":
+		_present_hit(spell, target, str(event.get("element", "")))
+	elif kind == "charge":
+		_ensure_charge()
+		_flash("hero", Color(1.0, 0.72, 0.35))
+		_spawn_fx("conflagration", _actor_point("hero"))
+	elif kind == "burn":
+		_cast_on("kindle", "hero", target)
+	elif kind == "hex":
+		var which := "ash_hex" if spell == "ash_hex" else "hex"
+		var sprite := _cast_on(which, _caster_of(which), target)
+		var hex_kind := str(event.get("kind", ""))
+		if which == "hex" and sprite != null:
+			if hex_kind == "slow":
+				sprite.modulate = Color(0.62, 0.8, 1.0)
+			elif hex_kind == "blind":
+				sprite.modulate = Color(0.78, 0.78, 0.7)
+	elif kind == "dispel":
+		_cast_on("dispel", "hero", target)
+	elif kind == "form":
+		_flash("hero", Color(0.78, 0.62, 1.0))
+		_spawn_fx("polymorph", _actor_point(target))
+	elif kind == "glower":
+		var eyes := _cast_on("glower", "hero", target)
+		if eyes != null:
+			eyes.position += Vector2(0, -34)
+	elif kind == "unhex":
+		_cast_on("unhex", "hero", target)
+	elif kind == "image":
+		_afterimages(target if target != "" else "hero")
+		_flash(target if target != "" else "hero", Color(0.7, 0.88, 1.0))
+		_spawn_fx("image", _actor_point(target if target != "" else "hero"))
+	elif kind == "spawn":
+		var which := "echo" if spell == "echo" else "double"
+		_spawn_fx(which, _actor_point(str(event.get("owner", "hero"))))
+		_fade_in(target)
+	elif kind == "redirect":
+		_bolt("redirect", _actor_point(target), _actor_point(str(event.get("owner", "hero"))))
+		_flash(str(event.get("owner", "hero")), Color(0.7, 0.9, 1.0))
+	elif kind == "fizzle":
+		_drop_charge()
+		_spawn_fx("fizzle", _actor_point(target if target != "" else "hero"))
+	elif kind == "miss":
+		_spawn_fx("fizzle", _actor_point(target))
+
+
+func _present_hit(spell: String, target: String, element: String) -> void:
+	var caster := _caster_of(spell)
+	if spell == "fire" or spell == "wildfire" or spell == "cinder" or spell == "bomb":
+		_flash(caster, Color(1.0, 0.78, 0.4))
+		_face_stand(caster, _actor_point(target))
+		_bolt(spell, _actor_point(caster) + Vector2(8, -10), _actor_point(target))
+	elif spell == "conflagration":
+		_spawn_fx("conflagration", _actor_point(target), 0.55)
+	elif spell == "kindle":
+		_spawn_fx("kindle", _actor_point(target) + Vector2(12, 6), 0.32)
+	elif spell == "strike" or spell == "mug" or spell == "nip" or spell == "ash_wave" or spell == "bite" or spell == "cat" or spell == "clone" or spell == "knife":
+		if spell == "clone":
+			_afterimages(caster)
+		_strike_pose(caster, _actor_point(target))
+		var slash := _spawn_fx("slash", _actor_point(caster), 0.34)
+		if spell == "ash_wave":
+			slash.scale = Vector2(1.6, 1.2)
+		var tween := create_tween()
+		tween.tween_property(slash, "position", _actor_point(target), 0.16)
+	elif element == "fire":
+		_bolt("fire", _actor_point(caster), _actor_point(target))
+
+
+func _cast_on(spell: String, caster: String, target: String) -> Sprite2D:
+	_flash(caster, Color(0.85, 0.75, 1.0))
+	_face_stand(caster, _actor_point(target))
+	return _spawn_fx(spell, _actor_point(target))
+
+
+func _afterimages(id: String) -> void:
+	var node := _combat_node(id)
+	if node == null:
+		return
+	var body: Sprite2D = node.get_node("Body")
+	for i in 3:
+		var ghost := Sprite2D.new()
+		ghost.texture = body.texture
+		ghost.hframes = body.hframes
+		ghost.vframes = body.vframes
+		ghost.frame = body.frame
+		ghost.centered = false
+		ghost.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		ghost.modulate = Color(0.65, 0.86, 1.0, 0.5)
+		ghost.z_index = 6
+		ghost.position = node.position + body.position + Vector2(-18.0 + float(i) * 14.0, 0)
+		add_child(ghost)
+		var tween := create_tween()
+		tween.tween_property(ghost, "modulate:a", 0.0, 0.42)
+		tween.parallel().tween_property(ghost, "position:x", ghost.position.x + float(i - 1) * 10.0, 0.42)
+		tween.tween_callback(ghost.queue_free)
+
+
+func _fade_in(id: String) -> void:
+	var node := _combat_node(id)
+	if node == null:
+		return
+	var color: Color = node.modulate
+	color.a = 0.0
+	node.modulate = color
+	var tween := create_tween()
+	tween.tween_property(node, "modulate:a", 0.9, 0.28)
+
+
+func _ensure_charge() -> void:
+	if not actors.has("hero"):
+		return
+	var node: Node2D = actors["hero"]
+	if node.get_node_or_null("Charge") != null:
+		return
+	var root := Node2D.new()
+	root.name = "Charge"
+	root.position = Vector2(0, -56)
+	node.add_child(root)
+	for i in 4:
+		var mote := Sprite2D.new()
+		mote.texture = _fx_texture("ember")
+		mote.hframes = 4
+		mote.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		mote.position = Vector2(22, 0).rotated(float(i) * TAU / 4.0)
+		root.add_child(mote)
+
+
+func _drop_charge() -> void:
+	if not actors.has("hero"):
+		return
+	var root: Node = actors["hero"].get_node_or_null("Charge")
+	if root != null:
+		root.queue_free()
+
+
+func _tick_status() -> void:
+	_tick_charge()
+	_tick_kindle()
+
+
+func _tick_charge() -> void:
+	if not actors.has("hero") or not is_instance_valid(actors["hero"]):
+		return
+	var pending := false
+	if in_fight and state.has("combatants") and state["combatants"].has("hero"):
+		pending = state["combatants"]["hero"].get("pending") is Dictionary
+	var root: Node = actors["hero"].get_node_or_null("Charge")
+	if root != null and not pending:
+		root.queue_free()
+		return
+	if pending and root == null:
+		_ensure_charge()
+		root = actors["hero"].get_node_or_null("Charge")
+	if root != null:
+		root.rotation = float(Time.get_ticks_msec()) / 260.0
+		for child in root.get_children():
+			if child is Sprite2D:
+				(child as Sprite2D).frame = int(Time.get_ticks_msec() / 90) % 4
+
+
+func _tick_kindle() -> void:
+	if not in_fight:
+		return
+	for id in actors.keys():
+		var node: Node2D = actors[id]
+		if node == null or not is_instance_valid(node):
+			continue
+		var burning := false
+		if state.has("combatants") and state["combatants"].has(id):
+			burning = state["combatants"][id].get("burn") is Dictionary
+		var ember := node.get_node_or_null("Kindle")
+		if burning and ember == null:
+			var mote := Sprite2D.new()
+			mote.name = "Kindle"
+			mote.texture = _fx_texture("kindle")
+			mote.hframes = 4
+			mote.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			mote.position = Vector2(16, -36)
+			mote.z_index = 4
+			node.add_child(mote)
+		elif burning and ember is Sprite2D:
+			(ember as Sprite2D).frame = int(Time.get_ticks_msec() / 90) % 4
+		elif not burning and ember != null:
+			ember.queue_free()
+
+
+func _refresh_log() -> void:
+	if state.is_empty():
+		return
+	var lines: Array = state["log"]
+	var tail: Array = lines.slice(maxi(0, lines.size() - 5), lines.size())
+	var text := ""
+	for line in tail:
+		text += str(line) + "\n"
+	log_label.text = text
+
+
+func _refresh_gauges() -> void:
+	if not in_fight:
+		return
+	for child in gauge_box.get_children():
+		child.queue_free()
+	for id in state["combatants"].keys():
+		var actor: Dictionary = state["combatants"][id]
+		if not bool(actor["alive"]) and not bool(actor["is_decoy"]):
+			continue
+		if not bool(actor["alive"]):
+			continue
+		var line := Label.new()
+		var form := ""
+		if str(actor.get("form", "")) != "":
+			form = "  %s %d/%d" % [str(actor["form"]), int(actor["form_stamina"]), int(actor["form_stamina_max"])]
+		var hex := ""
+		if actor.get("hex") is Dictionary:
+			hex = "  %s" % str(actor["hex"]["kind"])
+		line.text = "%s  %d/%d  MP %d%s%s" % [str(actor["name"]), int(actor["hp"]), int(actor["hp_max"]), int(actor["mp"]), form, hex]
+		gauge_box.add_child(line)
+		var bar := ProgressBar.new()
+		bar.max_value = 100
+		bar.value = float(actor["gauge"])
+		bar.show_percentage = false
+		bar.custom_minimum_size = Vector2(280, 14)
+		gauge_box.add_child(bar)
+
+
+func _prepare_battle_music() -> void:
+	battle_music = AudioStreamPlayer.new()
+	battle_music.name = "BattleTheme"
+	add_child(battle_music)
+	Game.wire_music_player(battle_music)
+	if not FileAccess.file_exists(BATTLE_THEME):
+		push_error("Battle theme is missing at %s" % BATTLE_THEME)
+		return
+	var bytes := FileAccess.get_file_as_bytes(BATTLE_THEME)
+	var stream := AudioStreamOggVorbis.load_from_buffer(bytes)
+	if stream == null:
+		push_error("Could not read the battle theme")
+		return
+	stream.loop = true
+	battle_music.stream = stream
+	battle_music.volume_linear = 0.0
+
+
+func _fade_battle_in() -> void:
+	if battle_music == null or battle_music.stream == null:
+		return
+	battle_token += 1
+	if battle_fade != null:
+		battle_fade.kill()
+	if not battle_music.playing:
+		battle_music.volume_linear = 0.0
+		battle_music.play()
+	battle_fade = create_tween()
+	battle_fade.set_trans(Tween.TRANS_SINE)
+	battle_fade.set_ease(Tween.EASE_IN_OUT)
+	battle_fade.tween_property(battle_music, "volume_linear", 1.0, BATTLE_FADE_SEC)
+
+
+func _fade_battle_out() -> void:
+	if battle_music == null or battle_music.stream == null or not battle_music.playing:
+		return
+	battle_token += 1
+	var token := battle_token
+	if battle_fade != null:
+		battle_fade.kill()
+	battle_fade = create_tween()
+	battle_fade.set_trans(Tween.TRANS_SINE)
+	battle_fade.set_ease(Tween.EASE_IN_OUT)
+	battle_fade.tween_property(battle_music, "volume_linear", 0.0, BATTLE_FADE_SEC)
+	battle_fade.tween_callback(func() -> void:
+		if token == battle_token and battle_music != null:
+			battle_music.stop()
+	)
+
+
+func _prepare_field_music() -> void:
+	field_music = AudioStreamPlayer.new()
+	field_music.name = "FieldTheme"
+	add_child(field_music)
+	Game.wire_music_player(field_music)
+	if not FileAccess.file_exists(FIELD_THEME):
+		push_error("Field theme is missing at %s" % FIELD_THEME)
+		return
+	var bytes := FileAccess.get_file_as_bytes(FIELD_THEME)
+	var stream := AudioStreamOggVorbis.load_from_buffer(bytes)
+	if stream == null:
+		push_error("Could not read the field theme")
+		return
+	stream.loop = true
+	field_music.stream = stream
+	field_music.volume_linear = 0.0
+
+
+func _fade_field_in() -> void:
+	if field_music == null or field_music.stream == null:
+		return
+	field_token += 1
+	if field_fade != null:
+		field_fade.kill()
+	if not field_music.playing:
+		field_music.volume_linear = 0.0
+		field_music.play()
+	field_fade = create_tween()
+	field_fade.set_trans(Tween.TRANS_SINE)
+	field_fade.set_ease(Tween.EASE_IN_OUT)
+	field_fade.tween_property(field_music, "volume_linear", 1.0, BATTLE_FADE_SEC)
+
+
+func _fade_field_out() -> void:
+	if field_music == null or field_music.stream == null or not field_music.playing:
+		return
+	field_token += 1
+	var token := field_token
+	if field_fade != null:
+		field_fade.kill()
+	field_fade = create_tween()
+	field_fade.set_trans(Tween.TRANS_SINE)
+	field_fade.set_ease(Tween.EASE_IN_OUT)
+	field_fade.tween_property(field_music, "volume_linear", 0.0, BATTLE_FADE_SEC)
+	field_fade.tween_callback(func() -> void:
+		if token == field_token and field_music != null:
+			field_music.stop()
+	)
+
+
+func _paint_menu() -> void:
+	if menu.is_empty():
+		menu_box.clear()
+		summary.text = "The gauge is filling."
+		return
+	menu_box.present(menu, menu_index)
+
+
+func _anim_preview() -> void:
+	preview_driving = true
+	Game.shot_dir = "/tmp/aradell-anim"
+	await get_tree().create_timer(0.3).timeout
+	var dirs: Array[Vector2] = [
+		Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(1, -1),
+		Vector2(0, -1), Vector2(-1, -1), Vector2(-1, 0), Vector2(-1, 1),
+	]
+	for class_id in WALK_SHEETS:
+		Game.class_id = class_id
+		_set_body("hero", str(Game.class_def()["sprite"]))
+		var body: Sprite2D = player.get_node("Body")
+		for dir in dirs:
+			for _step in 4:
+				player.position += dir.normalized() * 10.0
+				_step_walk(body, 0.14, dir)
+				await get_tree().process_frame
+			await Game.shot("walk_%s_%d" % [class_id, _facing_row(dir)])
+	player.position = foe.position + Vector2(-120, 0)
+	var spells: Array[String] = [
+		"fire", "wildfire", "conflagration", "kindle", "cinder", "hex", "ash_hex",
+		"dispel", "polymorph", "glower", "unhex", "image", "double", "echo", "redirect",
+	]
+	for spell in spells:
+		_face_stand("hero", foe.position)
+		if spell == "fire" or spell == "wildfire" or spell == "cinder":
+			_bolt(spell, _actor_point("hero"), _actor_point("scavenger"))
+		elif spell == "image":
+			_afterimages("hero")
+			_spawn_fx("image", _actor_point("hero"))
+		elif spell == "redirect":
+			_bolt("redirect", _actor_point("scavenger"), _actor_point("hero"))
+		else:
+			var fx := _spawn_fx(spell, _actor_point("scavenger"))
+			if spell == "glower":
+				fx.position += Vector2(0, -34)
+		await get_tree().create_timer(0.16).timeout
+		await Game.shot("spell_%s" % spell)
+		await get_tree().create_timer(0.3).timeout
+	_strike_pose("hero", foe.position)
+	var slash := _spawn_fx("slash", _actor_point("hero"), 0.4)
+	var swing := create_tween()
+	swing.tween_property(slash, "position", _actor_point("scavenger"), 0.16)
+	await get_tree().create_timer(0.12).timeout
+	await Game.shot("attack")
+	Game.class_id = "fire_mage"
+	_set_body("hero", "fire_mage")
+	start_fight()
+	state["waiting_on"] = "hero"
+	state["combatants"]["hero"]["ready"] = true
+	state["combatants"]["hero"]["gauge"] = 100.0
+	var result: Dictionary = rules.act(state, "hero", "cinder", ["scavenger"], {})
+	_play(result.get("events", []))
+	await get_tree().create_timer(0.14).timeout
+	await Game.shot("cinder_cast")
+	get_tree().quit()
+
+
+var preview_driving := false
+
+
+func _demo() -> void:
+	await get_tree().create_timer(0.4).timeout
+	await Game.shot("zone")
+	for _i in 50:
+		player.position.x += 14
+		await get_tree().process_frame
+	await Game.shot("scrolled")
+	player.position = foe.position + Vector2(-100, 0)
+	await get_tree().process_frame
+	start_fight()
+	var deadline := Time.get_ticks_msec() + 8000
+	while mode != "abilities" and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	await Game.shot("fight")
+	if mode == "abilities":
+		for i in menu.size():
+			if str(menu[i]["id"]) == "cinder":
+				_activate(i)
+				break
+		await get_tree().process_frame
+		await Game.shot("cinder")
+	get_tree().quit()
