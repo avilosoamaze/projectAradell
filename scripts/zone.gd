@@ -26,6 +26,8 @@ var summary: Label
 var profile_panel: PanelContainer
 var profile_label: Label
 var profile_xp_bar: ProgressBar
+var settings_panel: PanelContainer
+var music_mute_toggle: CheckButton
 var banner_token := 0
 var fight_panel: PanelContainer
 var textures := {}
@@ -326,7 +328,7 @@ func _build_ui() -> void:
 	hint.position = Vector2(24, 16)
 	hint.size = Vector2(860, 64)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint.text = "Barren Wasteland\nArrows or WASD move. The plate is one screen. Z talks. Esc returns to the title."
+	hint.text = "Barren Wasteland\nArrows or WASD move. The plate is one screen. Z talks. Esc opens settings."
 	root.add_child(hint)
 
 	var profile_button := Button.new()
@@ -373,6 +375,39 @@ func _build_ui() -> void:
 	close_profile.text = "Close"
 	close_profile.pressed.connect(_close_profile)
 	profile_box.add_child(close_profile)
+
+	settings_panel = PanelContainer.new()
+	settings_panel.name = "Settings"
+	settings_panel.position = Vector2(330, 150)
+	settings_panel.size = Vector2(490, 320)
+	settings_panel.visible = false
+	root.add_child(settings_panel)
+	var settings_box := VBoxContainer.new()
+	settings_box.add_theme_constant_override("separation", 12)
+	settings_panel.add_child(settings_box)
+	var settings_title := Label.new()
+	settings_title.text = "Settings"
+	settings_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	settings_title.add_theme_font_size_override("font_size", 28)
+	settings_title.add_theme_color_override("font_color", Color("f0c36a"))
+	settings_box.add_child(settings_title)
+	var sound_heading := Label.new()
+	sound_heading.text = "Sound"
+	sound_heading.add_theme_color_override("font_color", Color("f0c36a"))
+	settings_box.add_child(sound_heading)
+	music_mute_toggle = CheckButton.new()
+	music_mute_toggle.text = "Mute music (title, wasteland, battle)"
+	music_mute_toggle.button_pressed = Game.is_music_muted()
+	music_mute_toggle.toggled.connect(_on_music_mute_toggled)
+	settings_box.add_child(music_mute_toggle)
+	var return_title := Button.new()
+	return_title.text = "Return to title"
+	return_title.pressed.connect(_settings_return_to_title)
+	settings_box.add_child(return_title)
+	var close_settings := Button.new()
+	close_settings.text = "Close"
+	close_settings.pressed.connect(_close_settings)
+	settings_box.add_child(close_settings)
 
 	banner = Label.new()
 	banner.position = Vector2(280, 120)
@@ -476,12 +511,12 @@ func _move(delta: float) -> void:
 	var nearest := _nearest_foe()
 	var hp_line := _hp_line()
 	if str(state.get("phase", "")) == "victory" or str(state.get("phase", "")) == "escaped":
-		hint.text = "Barren Wasteland\n%s\nZ fights again. Esc returns to the title." % hp_line
+		hint.text = "Barren Wasteland\n%s\nZ fights again. Esc opens settings." % hp_line
 	elif nearest != null:
 		var met: Label = nearest.get_node("Name")
-		hint.text = "%s\n%s\nZ to fight. Esc returns to the title." % [met.text, hp_line]
+		hint.text = "%s\n%s\nZ to fight. Esc opens settings." % [met.text, hp_line]
 	else:
-		hint.text = "Barren Wasteland\n%s\nArrows or WASD move. Esc returns to the title." % hp_line
+		hint.text = "Barren Wasteland\n%s\nArrows or WASD move. Esc opens settings." % hp_line
 
 
 func _bob(moving: bool) -> void:
@@ -499,10 +534,13 @@ func _bob(moving: bool) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_ESCAPE and not in_fight:
+			if settings_panel != null and settings_panel.visible:
+				_close_settings()
+				return
 			if profile_panel != null and profile_panel.visible:
 				_close_profile()
 				return
-			_persist_and_leave_title()
+			_open_settings()
 			return
 		if not in_fight and (event.keycode == KEY_Z or event.keycode == KEY_ENTER or event.keycode == KEY_SPACE):
 			var nearest := _nearest_foe()
@@ -852,6 +890,28 @@ func _open_profile() -> void:
 
 func _close_profile() -> void:
 	profile_panel.visible = false
+
+
+func _open_settings() -> void:
+	if profile_panel != null and profile_panel.visible:
+		_close_profile()
+	if music_mute_toggle != null:
+		music_mute_toggle.button_pressed = Game.is_music_muted()
+	settings_panel.visible = true
+
+
+func _close_settings() -> void:
+	if settings_panel != null:
+		settings_panel.visible = false
+
+
+func _on_music_mute_toggled(pressed: bool) -> void:
+	Game.set_music_muted(pressed)
+
+
+func _settings_return_to_title() -> void:
+	_close_settings()
+	_persist_and_leave_title()
 
 
 func _save_from_profile() -> void:
@@ -1351,6 +1411,7 @@ func _prepare_battle_music() -> void:
 	battle_music = AudioStreamPlayer.new()
 	battle_music.name = "BattleTheme"
 	add_child(battle_music)
+	Game.wire_music_player(battle_music)
 	if not FileAccess.file_exists(BATTLE_THEME):
 		push_error("Battle theme is missing at %s" % BATTLE_THEME)
 		return
@@ -1400,6 +1461,7 @@ func _prepare_field_music() -> void:
 	field_music = AudioStreamPlayer.new()
 	field_music.name = "FieldTheme"
 	add_child(field_music)
+	Game.wire_music_player(field_music)
 	if not FileAccess.file_exists(FIELD_THEME):
 		push_error("Field theme is missing at %s" % FIELD_THEME)
 		return

@@ -2,8 +2,12 @@ extends Node
 
 const LEGACY_SAVE_PATH := "user://aradell_save.json"
 const SAVES_DIR := "user://saves"
+const SETTINGS_PATH := "user://settings.json"
 const SAVE_FORMAT := 1
 const ZONE_WASTELAND := "wasteland"
+const MUSIC_BUS_NAME := "Music"
+
+var music_muted := false
 
 var rules_data: Dictionary = {}
 var zones_data: Dictionary = {}
@@ -40,6 +44,8 @@ const WALK_REGEN_RATE := 1.0
 func _ready() -> void:
 	rules_data = JSON.parse_string(FileAccess.get_file_as_string("res://data/rules.json"))
 	_load_zone_data()
+	_ensure_music_bus()
+	_load_settings()
 	var args := OS.get_cmdline_user_args()
 	demo = args.has("--demo")
 	anim_preview = args.has("--anim-preview")
@@ -613,6 +619,53 @@ func _restore_runtime(snap: Dictionary) -> void:
 	zone_position = snap["zone_position"]
 	defeated_foes = (snap["defeated_foes"] as Array).duplicate()
 	active_save_path = str(snap.get("active_save_path", ""))
+
+
+func _ensure_music_bus() -> void:
+	var idx := AudioServer.get_bus_index(MUSIC_BUS_NAME)
+	if idx < 0:
+		AudioServer.add_bus()
+		idx = AudioServer.get_bus_count() - 1
+		AudioServer.set_bus_name(idx, MUSIC_BUS_NAME)
+		AudioServer.set_bus_send(idx, "Master")
+	_apply_music_bus_mute()
+
+
+func wire_music_player(player: AudioStreamPlayer) -> void:
+	_ensure_music_bus()
+	player.bus = MUSIC_BUS_NAME
+
+
+func is_music_muted() -> bool:
+	return music_muted
+
+
+func set_music_muted(muted: bool) -> void:
+	music_muted = muted
+	_apply_music_bus_mute()
+	_save_settings()
+
+
+func _apply_music_bus_mute() -> void:
+	var idx := AudioServer.get_bus_index(MUSIC_BUS_NAME)
+	if idx >= 0:
+		AudioServer.set_bus_mute(idx, music_muted)
+
+
+func _load_settings() -> void:
+	if not FileAccess.file_exists(SETTINGS_PATH):
+		return
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS_PATH))
+	if parsed is Dictionary:
+		music_muted = bool(parsed.get("music_muted", false))
+	_apply_music_bus_mute()
+
+
+func _save_settings() -> void:
+	var file := FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
+	if file == null:
+		return
+	file.store_string(JSON.stringify({"music_muted": music_muted}))
 
 
 func _notification(what: int) -> void:

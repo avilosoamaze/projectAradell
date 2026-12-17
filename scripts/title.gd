@@ -133,6 +133,7 @@ func _prepare_title_music() -> void:
 	title_music = AudioStreamPlayer.new()
 	title_music.name = "TitleTheme"
 	add_child(title_music)
+	Game.wire_music_player(title_music)
 	if not FileAccess.file_exists(TITLE_THEME):
 		push_error("Title theme is missing at %s" % TITLE_THEME)
 		return
