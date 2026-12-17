@@ -6,6 +6,7 @@ const SAVE_FORMAT := 1
 const ZONE_WASTELAND := "wasteland"
 
 var rules_data: Dictionary = {}
+var zones_data: Dictionary = {}
 var hero_name := "Wanderer"
 var class_id := ""
 var inventory: Array = []
@@ -38,6 +39,7 @@ const WALK_REGEN_RATE := 1.0
 
 func _ready() -> void:
 	rules_data = JSON.parse_string(FileAccess.get_file_as_string("res://data/rules.json"))
+	_load_zone_data()
 	var args := OS.get_cmdline_user_args()
 	demo = args.has("--demo")
 	anim_preview = args.has("--anim-preview")
@@ -49,6 +51,32 @@ func _ready() -> void:
 
 func class_def() -> Dictionary:
 	return rules_data["classes"][class_id]
+
+
+func _load_zone_data() -> void:
+	if not zones_data.is_empty():
+		return
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string("res://data/zones.json"))
+	if parsed is Dictionary:
+		zones_data = parsed
+
+
+## Display name stored on the zone record. The wasteland record is "Wasteland".
+func zone_display_name(id: String = "") -> String:
+	_load_zone_data()
+	var key := zone_id if id == "" else id
+	if not zones_data.has(key) or not zones_data[key] is Dictionary:
+		return ""
+	return str((zones_data[key] as Dictionary).get("name", ""))
+
+
+## Name the select screen can show. A save written before zone names still resolves from the zone id.
+func zone_name_for_save(data: Dictionary) -> String:
+	var stored := str(data.get("zone_name", "")).strip_edges()
+	if stored != "":
+		return stored
+	var id := str(data.get("zone_id", ZONE_WASTELAND))
+	return zone_display_name(id)
 
 
 func bind_class_hp() -> void:
@@ -262,6 +290,7 @@ func save_game(position: Vector2, in_fight: bool, combat_state: Dictionary) -> b
 		"hp_fraction": hp_fraction,
 		"inventory": inventory.duplicate(true),
 		"zone_id": zone_id,
+		"zone_name": zone_display_name(),
 		"position_x": position.x,
 		"position_y": position.y,
 		"defeated_foes": defeated_foes.duplicate(),
@@ -356,6 +385,8 @@ func read_save_summary(path: String) -> Dictionary:
 		"hp_max": int(data.get("hp_max", -1)),
 		"mp": int(data.get("mp", -1)),
 		"mp_max": int(data.get("mp_max", -1)),
+		"zone_id": str(data.get("zone_id", ZONE_WASTELAND)),
+		"zone_name": zone_name_for_save(data),
 	}
 
 
@@ -425,6 +456,11 @@ func test_save_roundtrip() -> String:
 		_restore_runtime(backup)
 		delete_save_at(test_path)
 		return "zone state mismatched"
+	var zone_problem := _check_saved_zone_name(test_path)
+	if zone_problem != "":
+		_restore_runtime(backup)
+		delete_save_at(test_path)
+		return zone_problem
 	xp = 90
 	if not load_save(test_path) or xp != 17:
 		_restore_runtime(backup)
@@ -436,6 +472,39 @@ func test_save_roundtrip() -> String:
 		_restore_runtime(backup)
 		return legacy_problem
 	_restore_runtime(backup)
+	return ""
+
+
+func _check_saved_zone_name(path: String) -> String:
+	_load_zone_data()
+	if zone_display_name("wasteland") != "Wasteland":
+		return "wasteland zone is not named Wasteland"
+	for zone_key in zones_data.keys():
+		if zone_display_name(str(zone_key)) == "":
+			return "zone %s has no display name" % str(zone_key)
+	var written = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if written == null or not written is Dictionary or str(written.get("zone_name", "")) != "Wasteland":
+		return "save did not store the zone name"
+	var summary := read_save_summary(path)
+	if str(summary.get("zone_name", "")) != "Wasteland":
+		return "select summary missing the zone name"
+	var older := path.get_basename() + "_unnamed.json"
+	var older_text := JSON.stringify({
+		"format": SAVE_FORMAT,
+		"hero_name": "Older",
+		"class_id": "fire_mage",
+		"level": 1,
+		"zone_id": "wasteland",
+	})
+	var older_file := FileAccess.open(older, FileAccess.WRITE)
+	if older_file == null:
+		return "could not write a save without a zone name"
+	older_file.store_string(older_text)
+	older_file.close()
+	var older_summary := read_save_summary(older)
+	delete_save_at(older)
+	if str(older_summary.get("zone_name", "")) != "Wasteland":
+		return "an older save did not resolve the zone name"
 	return ""
 
 

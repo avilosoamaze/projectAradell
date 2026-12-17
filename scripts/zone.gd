@@ -48,7 +48,11 @@ const BATTLE_THEME := "res://audio/battle-theme.ogg"
 const BATTLE_FADE_SEC := 1.4
 
 
+const ZONE_ID := "wasteland"
+
+
 func _ready() -> void:
+	Game.zone_id = ZONE_ID
 	_prepare_battle_music()
 	_build_map()
 	_build_hero()
