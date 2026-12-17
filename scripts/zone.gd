@@ -37,7 +37,7 @@ const FACING_ROWS: Array[int] = [2, 1, 0, 7, 6, 5, 4, 3]
 const PARTY_CASTS: Array[String] = [
 	"fire", "wildfire", "conflagration", "kindle", "cinder", "hex", "dispel",
 	"polymorph", "glower", "unhex", "image", "double", "echo", "redirect",
-	"mug", "bomb",
+	"mug", "bomb", "cat", "clone", "knife",
 ]
 var walk_clock := 0.0
 var map_texture: Texture2D
@@ -1092,7 +1092,9 @@ func _present_hit(spell: String, target: String, element: String) -> void:
 		_spawn_fx("conflagration", _actor_point(target), 0.55)
 	elif spell == "kindle":
 		_spawn_fx("kindle", _actor_point(target) + Vector2(12, 6), 0.32)
-	elif spell == "strike" or spell == "mug" or spell == "nip" or spell == "ash_wave" or spell == "bite":
+	elif spell == "strike" or spell == "mug" or spell == "nip" or spell == "ash_wave" or spell == "bite" or spell == "cat" or spell == "clone" or spell == "knife":
+		if spell == "clone":
+			_afterimages(caster)
 		_strike_pose(caster, _actor_point(target))
 		var slash := _spawn_fx("slash", _actor_point(caster), 0.34)
 		if spell == "ash_wave":

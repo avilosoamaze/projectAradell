@@ -73,7 +73,8 @@
       "speed": 8,
       "map_speed": 180,
       "summary": "Ends the fight with fire. Cinder is a finger snap that makes a flame. There is no staff.",
-      "abilities": ["fire", "wildfire", "conflagration", "kindle", "cinder"]
+      "basic_attack": "cinder",
+      "abilities": ["cinder", "fire", "wildfire", "conflagration", "kindle"]
     },
     "witch": {
       "name": "Witch",
@@ -84,7 +85,8 @@
       "speed": 9,
       "map_speed": 180,
       "summary": "Changes what an enemy is allowed to do. Polymorph turns one enemy into a random animal.",
-      "abilities": ["hex", "dispel", "polymorph", "glower", "unhex"]
+      "basic_attack": "cat",
+      "abilities": ["cat", "hex", "dispel", "polymorph", "glower", "unhex"]
     },
     "illusionist": {
       "name": "Illusionist",
@@ -95,7 +97,8 @@
       "speed": 9,
       "map_speed": 180,
       "summary": "Spends enemy blows on copies. Double copies himself. Echo copies someone else's sprite.",
-      "abilities": ["image", "double", "echo", "redirect"]
+      "basic_attack": "clone",
+      "abilities": ["clone", "image", "double", "echo", "redirect"]
     },
     "thief": {
       "name": "Thief",
@@ -107,7 +110,8 @@
       "map_speed": 180,
       "passive": "fleet",
       "summary": "Acts about twice as often, steals an item, and uses it. Fleet is the battle gauge, not the walk.",
-      "abilities": ["steal", "mug", "use", "escape"]
+      "basic_attack": "knife",
+      "abilities": ["knife", "steal", "mug", "use", "escape"]
     }
   },
   "abilities": {
@@ -167,7 +171,44 @@
       "area": false,
       "presentation": "finger_snap",
       "staff": false,
-      "summary": "Snap your fingers. A flame hits one enemy. No MP. About a third of Fire."
+      "basic": true,
+      "summary": "Snap your fingers. A flame hits one enemy. No MP. About a third of Fire. The Fire Mage's free basic attack."
+    },
+    "cat": {
+      "name": "Cat",
+      "mp": 0,
+      "spell": false,
+      "basic": true,
+      "target": "one_enemy",
+      "resolve": "damage",
+      "amount": "cinder",
+      "element": "",
+      "area": false,
+      "summary": "Her cat attacks one enemy. No MP. The Witch's free basic attack."
+    },
+    "clone": {
+      "name": "Clone",
+      "mp": 0,
+      "spell": false,
+      "basic": true,
+      "target": "one_enemy",
+      "resolve": "damage",
+      "amount": "cinder",
+      "element": "",
+      "area": false,
+      "summary": "A clone attacks one enemy. No MP. The Illusionist's free basic attack."
+    },
+    "knife": {
+      "name": "Knife",
+      "mp": 0,
+      "spell": false,
+      "basic": true,
+      "target": "one_enemy",
+      "resolve": "damage",
+      "amount": "cinder",
+      "element": "",
+      "area": false,
+      "summary": "A knife attack against one enemy. No MP. The Thief's free basic attack."
     },
     "hex": {
       "name": "Hex",

@@ -2,6 +2,7 @@ extends Control
 
 var _picked := ""
 var _cards := {}
+var _leaving := false
 
 
 const UiThemeScript = preload("res://scripts/ui_theme.gd")
@@ -68,6 +69,24 @@ func _ready() -> void:
 		_begin()
 
 
+func _input(event: InputEvent) -> void:
+	if _leaving:
+		return
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+		get_viewport().set_input_as_handled()
+		_back_to_select()
+
+
+func _back_to_select() -> void:
+	if _leaving:
+		return
+	_leaving = true
+	var err := get_tree().change_scene_to_file("res://scenes/character_select.tscn")
+	if err != OK:
+		_leaving = false
+		push_error("Could not open character select (%s)" % err)
+
+
 func _card(class_id: String) -> PanelContainer:
 	var cls: Dictionary = Game.rules_data["classes"][class_id]
 	var panel := PanelContainer.new()
@@ -117,7 +136,7 @@ func _pick(class_id: String) -> void:
 
 
 func _begin() -> void:
-	if _picked == "":
+	if _leaving or _picked == "":
 		return
 	var edit := get_node_or_null("VBoxContainer/HBoxContainer/NameEdit") as LineEdit
 	# NameEdit is nested. Search for it.

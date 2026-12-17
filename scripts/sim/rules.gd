@@ -797,6 +797,7 @@ func run_tests() -> PackedStringArray:
 	_expect(errors, "cinder", _test_cinder_data())
 	_expect(errors, "fleet", _test_fleet_walk())
 	_expect(errors, "cinder hit", _test_cinder_hit())
+	_expect(errors, "basic attacks", _test_basic_attacks())
 	_expect(errors, "mp and silence", _test_mp_and_silence())
 	_expect(errors, "wildfire", _test_wildfire())
 	_expect(errors, "conflagration", _test_conflagration())
@@ -942,6 +943,44 @@ func _test_cinder_hit() -> String:
 		return "cinder spent mp"
 	if before - int(state["combatants"]["scavenger"]["hp"]) != amount("cinder"):
 		return "cinder damage %d" % (before - int(state["combatants"]["scavenger"]["hp"]))
+	return ""
+
+
+func _test_basic_attacks() -> String:
+	var expected := {
+		"fire_mage": "cinder",
+		"witch": "cat",
+		"illusionist": "clone",
+		"thief": "knife",
+	}
+	for class_id in expected.keys():
+		var cls: Dictionary = data["classes"][class_id]
+		var ability_id := str(cls.get("basic_attack", ""))
+		if ability_id != str(expected[class_id]):
+			return "%s basic is %s" % [class_id, ability_id]
+		if not (cls["abilities"] as Array).has(ability_id):
+			return "%s basic is missing from the battle list" % class_id
+		var ability: Dictionary = data["abilities"][ability_id]
+		if not bool(ability.get("basic", false)):
+			return "%s is not marked as the basic attack" % ability_id
+		if int(ability.get("mp", -1)) != 0:
+			return "%s costs mp" % ability_id
+		if str(ability.get("resolve", "")) != "damage":
+			return "%s is not a damage attack" % ability_id
+		var state := new_encounter("DJCB", class_id, [], 50)
+		if _fill(state) != "":
+			return "%s never readied" % class_id
+		var mp_before := int(state["combatants"]["hero"]["mp"])
+		var before := int(state["combatants"]["scavenger"]["hp"])
+		var result := act(state, "hero", ability_id, ["scavenger"], {})
+		if not bool(result["ok"]):
+			return "%s %s" % [ability_id, str(result["error"])]
+		if int(state["combatants"]["hero"]["mp"]) != mp_before:
+			return "%s spent mp" % ability_id
+		if before - int(state["combatants"]["scavenger"]["hp"]) != amount("cinder"):
+			return "%s damage" % ability_id
+	if str(data["abilities"]["cinder"].get("presentation", "")) != "finger_snap":
+		return "cinder is not a finger snap"
 	return ""
 
 
