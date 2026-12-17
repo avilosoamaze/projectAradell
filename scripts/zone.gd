@@ -278,6 +278,8 @@ func _apply_sprite(body: Sprite2D, sprite_id: String) -> void:
 	# Field bodies use the class plate sheet. The eight-row walk sheets from
 	# 7a18c93 draw the body off the feet, so the character clipped and vanished
 	# while crossing from one screen of the map to the next.
+	body.set_meta("sprite_id", sprite_id)
+	body.set_meta("showing_back", false)
 	body.texture = _tex(sprite_id)
 	body.hframes = 3 if WALK_SHEETS.has(sprite_id) else 1
 	body.vframes = 1
@@ -286,6 +288,23 @@ func _apply_sprite(body: Sprite2D, sprite_id: String) -> void:
 	body.offset = Vector2.ZERO
 	var size := _frame_size(body)
 	body.position = Vector2(-size.x * body.scale.x * 0.5, -size.y * body.scale.y)
+
+
+func _show_back(body: Sprite2D, on: bool) -> void:
+	var sprite_id := str(body.get_meta("sprite_id", ""))
+	if not WALK_SHEETS.has(sprite_id):
+		return
+	if bool(body.get_meta("showing_back", false)) == on:
+		return
+	body.set_meta("showing_back", on)
+	var frame := body.frame
+	if on:
+		body.texture = _tex_path("res://art/sprites/back/%s.png" % sprite_id)
+	else:
+		body.texture = _tex(sprite_id)
+	body.hframes = 3
+	body.vframes = 1
+	body.frame = mini(frame, body.hframes - 1)
 
 
 func _frame_size(body: Sprite2D) -> Vector2:
@@ -434,8 +453,15 @@ func _move(delta: float) -> void:
 		var body: Sprite2D = player.get_node("Body")
 		if x < 0.0:
 			body.flip_h = true
+			_show_back(body, false)
 		elif x > 0.0:
 			body.flip_h = false
+			_show_back(body, false)
+		elif y < 0.0:
+			body.flip_h = false
+			_show_back(body, true)
+		else:
+			_show_back(body, false)
 		_step_walk(body, delta)
 		Game.walk_outside_combat(delta, true)
 	else:
