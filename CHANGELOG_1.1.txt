@@ -1,0 +1,7 @@
+Version 1.1
+
+- Save and load via user://aradell_save.json (FileAccess JSON)
+- Title screen shows Continue when a save exists; New Game clears the save on character enter
+- Profile panel Save button; Esc to title and quitting the game also write the save
+- Persists name, class, level, HP, MP, inventory, walk regen timers, wasteland position, and defeated ash rats
+- Gauge speed and walk speed are stored in the save and match the class rules on load

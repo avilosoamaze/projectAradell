@@ -125,8 +125,8 @@ func _begin() -> void:
 	var hero_name := edit.text.strip_edges() if edit else "Wanderer"
 	if hero_name == "":
 		hero_name = "Wanderer"
+	Game.delete_save()
+	Game.reset_run()
 	Game.hero_name = hero_name
 	Game.class_id = _picked
-	Game.inventory = []
-	Game.clear_hp()
 	get_tree().change_scene_to_file("res://scenes/zone.tscn")

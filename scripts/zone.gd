@@ -52,6 +52,7 @@ func _ready() -> void:
 	_build_map()
 	_build_hero()
 	_build_foe()
+	_apply_field_save()
 	_build_ui()
 	if Game.anim_preview:
 		_anim_preview()
@@ -95,6 +96,37 @@ func _build_hero() -> void:
 	camera.limit_bottom = int(map_size.y)
 	player.add_child(camera)
 	Game.bind_class_hp()
+	if Game.class_id != "":
+		player.position = Game.zone_position
+
+
+func _apply_field_save() -> void:
+	var remove: Array[Node2D] = []
+	for node in field_foes:
+		if defeated_foe_saved(str(node.name)):
+			remove.append(node)
+	for node in remove:
+		field_foes.erase(node)
+		actors.erase(node.name)
+		node.queue_free()
+
+
+func defeated_foe_saved(foe_name: String) -> bool:
+	return Game.defeated_foes.has(foe_name)
+
+
+func write_save() -> bool:
+	if player == null or Game.class_id == "":
+		return false
+	Game.zone_position = player.position
+	if not in_fight:
+		Game.inventory = _carry_inventory()
+	return Game.save_game(player.position, in_fight, state)
+
+
+func _persist_and_leave_title() -> void:
+	write_save()
+	get_tree().change_scene_to_file("res://scenes/title.tscn")
 
 
 func _build_foe() -> void:
@@ -242,6 +274,10 @@ func _build_ui() -> void:
 	profile_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	profile_label.custom_minimum_size = Vector2(450, 220)
 	profile_box.add_child(profile_label)
+	var save_profile := Button.new()
+	save_profile.text = "Save"
+	save_profile.pressed.connect(_save_from_profile)
+	profile_box.add_child(save_profile)
 	var close_profile := Button.new()
 	close_profile.text = "Close"
 	close_profile.pressed.connect(_close_profile)
@@ -364,8 +400,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			if profile_panel != null and profile_panel.visible:
 				_close_profile()
 				return
-			Game.inventory = _carry_inventory()
-			get_tree().change_scene_to_file("res://scenes/title.tscn")
+			_persist_and_leave_title()
 			return
 		if not in_fight and (event.keycode == KEY_Z or event.keycode == KEY_ENTER or event.keycode == KEY_SPACE):
 			var nearest := _nearest_foe()
@@ -402,7 +437,8 @@ func start_fight() -> void:
 	Game.bind_class_hp()
 	var enemy_id := str(foe.get_meta("enemy_id", "ash_scavenger"))
 	var sprite_id := str(foe.get_meta("sprite_id", "ash_scavenger"))
-	state = rules.new_encounter(Game.hero_name, Game.class_id, Game.inventory.duplicate(), seed_value, Game.hp, enemy_id)
+	Game.bind_class_mp()
+	state = rules.new_encounter(Game.hero_name, Game.class_id, Game.inventory.duplicate(), seed_value, Game.hp, Game.mp, enemy_id)
 	in_fight = true
 	fight_panel.visible = true
 	banner.visible = false
@@ -645,6 +681,7 @@ func _end_fight(kind: String) -> void:
 	Game.inventory = _carry_inventory()
 	var hero: Dictionary = state["combatants"]["hero"]
 	Game.note_hp(int(hero["hp"]), int(hero["hp_max"]))
+	Game.note_mp(int(hero["mp"]), int(hero.get("mp_max", Game.mp_max)))
 	var fallen_name := str(state["combatants"]["scavenger"]["name"])
 	if kind == "victory":
 		_show_result("%s falls." % fallen_name)
@@ -685,6 +722,8 @@ func _remove_dead_rat() -> void:
 	if str(foe.get_meta("enemy_id", "")) != "ash_rat":
 		return
 	var rat_id := str(foe.name)
+	if not Game.defeated_foes.has(rat_id):
+		Game.defeated_foes.append(rat_id)
 	field_foes.erase(foe)
 	actors.erase(rat_id)
 	foe.queue_free()
@@ -706,12 +745,19 @@ func _close_profile() -> void:
 	profile_panel.visible = false
 
 
+func _save_from_profile() -> void:
+	var ok := write_save()
+	var base := _profile_text()
+	profile_label.text = base + ("\n\nSaved." if ok else "\n\nSave failed.")
+
+
 func _profile_text() -> String:
 	Game.bind_class_hp()
 	var cls: Dictionary = Game.class_def()
 	var hp_now := Game.hp
-	var mp_now := int(cls["mp"])
-	var mp_max := int(cls["mp"])
+	var mp_now := Game.mp
+	var mp_max := Game.mp_max
+	Game.bind_class_mp()
 	if in_fight and state.has("combatants") and state["combatants"].has("hero"):
 		var hero: Dictionary = state["combatants"]["hero"]
 		hp_now = int(hero["hp"])

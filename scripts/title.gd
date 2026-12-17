@@ -62,6 +62,17 @@ func _ready() -> void:
 	sub.add_theme_color_override("font_color", Color("c4b4a4"))
 	column.add_child(sub)
 
+	if Game.has_save():
+		var continue_btn := Button.new()
+		continue_btn.name = "Continue"
+		continue_btn.text = "Continue"
+		continue_btn.custom_minimum_size = Vector2(320, 64)
+		continue_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		continue_btn.focus_mode = Control.FOCUS_ALL
+		continue_btn.mouse_filter = Control.MOUSE_FILTER_STOP
+		continue_btn.pressed.connect(_continue_game)
+		column.add_child(continue_btn)
+
 	var button := Button.new()
 	button.name = "NewGame"
 	button.text = "New Game"
@@ -71,7 +82,11 @@ func _ready() -> void:
 	button.mouse_filter = Control.MOUSE_FILTER_STOP
 	button.pressed.connect(_new_game)
 	column.add_child(button)
-	button.grab_focus()
+	var continue_focus := column.get_node_or_null("Continue") as Button
+	if continue_focus != null:
+		continue_focus.grab_focus()
+	else:
+		button.grab_focus()
 
 	var hot_reload := Button.new()
 	hot_reload.name = "HotReloadPreview"
@@ -123,3 +138,16 @@ func _new_game() -> void:
 	if err != OK:
 		_leaving = false
 		push_error("Could not open character create (%s)" % err)
+
+
+func _continue_game() -> void:
+	if _leaving:
+		return
+	if not Game.load_save():
+		push_error("Could not load save.")
+		return
+	_leaving = true
+	var err := get_tree().change_scene_to_file("res://scenes/zone.tscn")
+	if err != OK:
+		_leaving = false
+		push_error("Could not open wasteland (%s)" % err)

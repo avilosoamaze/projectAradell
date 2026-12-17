@@ -19,7 +19,7 @@ func amount(key: String) -> int:
 	return int(data["combat"]["amounts"][key])
 
 
-func new_encounter(hero_name: String, class_id: String, inventory: Array, seed_value: int, start_hp: int = -1, enemy_id: String = "ash_scavenger") -> Dictionary:
+func new_encounter(hero_name: String, class_id: String, inventory: Array, seed_value: int, start_hp: int = -1, start_mp: int = -1, enemy_id: String = "ash_scavenger") -> Dictionary:
 	var cls: Dictionary = data["classes"][class_id]
 	var foe: Dictionary = data["enemies"][enemy_id]
 	var state := {
@@ -35,8 +35,8 @@ func new_encounter(hero_name: String, class_id: String, inventory: Array, seed_v
 	var hero: Dictionary = state["combatants"]["hero"]
 	hero["hp_max"] = int(cls["hp"])
 	hero["hp"] = int(cls["hp"]) if start_hp < 0 else clampi(start_hp, 0, int(cls["hp"]))
-	hero["mp"] = int(cls["mp"])
 	hero["mp_max"] = int(cls["mp"])
+	hero["mp"] = int(cls["mp"]) if start_mp < 0 else clampi(start_mp, 0, int(cls["mp"]))
 	hero["speed"] = int(cls["speed"])
 	hero["ai"] = "player"
 	hero["inventory"] = inventory.duplicate(true)
