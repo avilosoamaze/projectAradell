@@ -27,7 +27,7 @@ var profile_panel: PanelContainer
 var profile_label: Label
 var profile_xp_bar: ProgressBar
 var settings_panel: PanelContainer
-var music_mute_toggle: CheckButton
+var music_volume_slider: HSlider
 var banner_token := 0
 var fight_panel: PanelContainer
 var textures := {}
@@ -379,7 +379,7 @@ func _build_ui() -> void:
 	settings_panel = PanelContainer.new()
 	settings_panel.name = "Settings"
 	settings_panel.position = Vector2(330, 150)
-	settings_panel.size = Vector2(490, 320)
+	settings_panel.size = Vector2(490, 360)
 	settings_panel.visible = false
 	root.add_child(settings_panel)
 	var settings_box := VBoxContainer.new()
@@ -395,11 +395,23 @@ func _build_ui() -> void:
 	sound_heading.text = "Sound"
 	sound_heading.add_theme_color_override("font_color", Color("f0c36a"))
 	settings_box.add_child(sound_heading)
-	music_mute_toggle = CheckButton.new()
-	music_mute_toggle.text = "Mute music (title, wasteland, battle)"
-	music_mute_toggle.button_pressed = Game.is_music_muted()
-	music_mute_toggle.toggled.connect(_on_music_mute_toggled)
-	settings_box.add_child(music_mute_toggle)
+	var volume_caption := Label.new()
+	volume_caption.text = "Music volume (title, wasteland, battle)"
+	volume_caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	settings_box.add_child(volume_caption)
+	music_volume_slider = HSlider.new()
+	music_volume_slider.min_value = 0.0
+	music_volume_slider.max_value = 100.0
+	music_volume_slider.step = 1.0
+	music_volume_slider.tick_count = 0
+	music_volume_slider.value = float(Game.get_music_volume())
+	music_volume_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	music_volume_slider.value_changed.connect(_on_music_volume_changed)
+	settings_box.add_child(music_volume_slider)
+	var mute_music := Button.new()
+	mute_music.text = "Mute"
+	mute_music.pressed.connect(_on_music_mute_pressed)
+	settings_box.add_child(mute_music)
 	var return_title := Button.new()
 	return_title.text = "Return to title"
 	return_title.pressed.connect(_settings_return_to_title)
@@ -895,8 +907,8 @@ func _close_profile() -> void:
 func _open_settings() -> void:
 	if profile_panel != null and profile_panel.visible:
 		_close_profile()
-	if music_mute_toggle != null:
-		music_mute_toggle.button_pressed = Game.is_music_muted()
+	if music_volume_slider != null:
+		music_volume_slider.value = float(Game.get_music_volume())
 	settings_panel.visible = true
 
 
@@ -905,8 +917,14 @@ func _close_settings() -> void:
 		settings_panel.visible = false
 
 
-func _on_music_mute_toggled(pressed: bool) -> void:
-	Game.set_music_muted(pressed)
+func _on_music_volume_changed(value: float) -> void:
+	Game.set_music_volume(int(value))
+
+
+func _on_music_mute_pressed() -> void:
+	Game.mute_music()
+	if music_volume_slider != null:
+		music_volume_slider.value = 0.0
 
 
 func _settings_return_to_title() -> void:

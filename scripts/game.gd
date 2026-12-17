@@ -7,7 +7,8 @@ const SAVE_FORMAT := 1
 const ZONE_WASTELAND := "wasteland"
 const MUSIC_BUS_NAME := "Music"
 
-var music_muted := false
+## 0–100 shared volume for title, wasteland, and battle music (100 = full).
+var music_volume := 100
 
 var rules_data: Dictionary = {}
 var zones_data: Dictionary = {}
@@ -628,7 +629,7 @@ func _ensure_music_bus() -> void:
 		idx = AudioServer.get_bus_count() - 1
 		AudioServer.set_bus_name(idx, MUSIC_BUS_NAME)
 		AudioServer.set_bus_send(idx, "Master")
-	_apply_music_bus_mute()
+	_apply_music_volume()
 
 
 func wire_music_player(player: AudioStreamPlayer) -> void:
@@ -636,20 +637,30 @@ func wire_music_player(player: AudioStreamPlayer) -> void:
 	player.bus = MUSIC_BUS_NAME
 
 
-func is_music_muted() -> bool:
-	return music_muted
+func get_music_volume() -> int:
+	return music_volume
 
 
-func set_music_muted(muted: bool) -> void:
-	music_muted = muted
-	_apply_music_bus_mute()
+func set_music_volume(percent: int) -> void:
+	music_volume = clampi(percent, 0, 100)
+	_apply_music_volume()
 	_save_settings()
 
 
-func _apply_music_bus_mute() -> void:
+func mute_music() -> void:
+	set_music_volume(0)
+
+
+func _apply_music_volume() -> void:
 	var idx := AudioServer.get_bus_index(MUSIC_BUS_NAME)
-	if idx >= 0:
-		AudioServer.set_bus_mute(idx, music_muted)
+	if idx < 0:
+		return
+	if music_volume <= 0:
+		AudioServer.set_bus_mute(idx, true)
+		return
+	AudioServer.set_bus_mute(idx, false)
+	var linear := music_volume / 100.0
+	AudioServer.set_bus_volume_db(idx, linear_to_db(linear))
 
 
 func _load_settings() -> void:
@@ -657,15 +668,18 @@ func _load_settings() -> void:
 		return
 	var parsed = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS_PATH))
 	if parsed is Dictionary:
-		music_muted = bool(parsed.get("music_muted", false))
-	_apply_music_bus_mute()
+		if parsed.has("music_volume"):
+			music_volume = clampi(int(parsed["music_volume"]), 0, 100)
+		elif bool(parsed.get("music_muted", false)):
+			music_volume = 0
+	_apply_music_volume()
 
 
 func _save_settings() -> void:
 	var file := FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
 	if file == null:
 		return
-	file.store_string(JSON.stringify({"music_muted": music_muted}))
+	file.store_string(JSON.stringify({"music_volume": music_volume}))
 
 
 func _notification(what: int) -> void:
