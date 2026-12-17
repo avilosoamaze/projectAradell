@@ -3,3 +3,5 @@
 Version 1.0 is the current testable build at commit a83031f.
 
 Each later sweeping change set bumps the version by 0.1 (1.1, 1.2, and so on).
+
+Before work on 1.1, 1.2, 1.3, and every later version, a branch named version-1.1 and so on is created from the prototype tip, pushed to GitHub, and kept permanently. cursor/wasteland-prototype-1d4d always moves forward as the current test branch.
