@@ -22,7 +22,7 @@ window/size/viewport_width=1152
 window/size/viewport_height=864
 window/stretch/mode="viewport"
 window/stretch/aspect="keep"
-window/stretch/scale_mode="integer"
+window/stretch/scale_mode="fractional"
 
 [rendering]
 
