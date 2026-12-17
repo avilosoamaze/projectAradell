@@ -1,6 +1,7 @@
 extends Node2D
 
 const RulesScript = preload("res://scripts/sim/rules.gd")
+const BattleMenu = preload("res://scripts/battle_menu.gd")
 
 var rules = RulesScript.new()
 var state: Dictionary = {}
@@ -16,7 +17,7 @@ var menu_index := 0
 var chosen_ability := ""
 var chosen_hex := ""
 var chosen_item := -1
-var menu_box: VBoxContainer
+var menu_box: BattleMenu
 var log_label: Label
 var gauge_box: VBoxContainer
 var hint: Label
@@ -221,8 +222,11 @@ func _build_ui() -> void:
 	summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	summary.add_theme_color_override("font_color", Color("f0c36a"))
 	mid.add_child(summary)
-	menu_box = VBoxContainer.new()
+	menu_box = BattleMenu.new()
+	menu_box.name = "BattleMenu"
+	menu_box.summary = summary
 	menu_box.custom_minimum_size = Vector2(280, 0)
+	menu_box.activated.connect(_activate)
 	row.add_child(menu_box)
 
 
@@ -669,24 +673,11 @@ func _refresh_gauges() -> void:
 
 
 func _paint_menu() -> void:
-	for child in menu_box.get_children():
-		child.queue_free()
 	if menu.is_empty():
+		menu_box.clear()
 		summary.text = "The gauge is filling."
 		return
-	for i in menu.size():
-		var entry: Dictionary = menu[i]
-		var button := Button.new()
-		button.text = str(entry["label"])
-		button.disabled = not bool(entry["enabled"])
-		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		if i == menu_index and bool(entry["enabled"]):
-			button.modulate = Color("f0c36a")
-			summary.text = str(entry["summary"])
-		button.pressed.connect(_activate.bind(i))
-		menu_box.add_child(button)
-	if menu_index < menu.size():
-		summary.text = str(menu[menu_index]["summary"])
+	menu_box.present(menu, menu_index)
 
 
 func _demo() -> void:
