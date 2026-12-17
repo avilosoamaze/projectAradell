@@ -73,6 +73,7 @@ func _build_hero() -> void:
 	camera.limit_right = int(map_size.x)
 	camera.limit_bottom = int(map_size.y)
 	player.add_child(camera)
+	Game.bind_class_hp()
 
 
 func _build_foe() -> void:
@@ -216,6 +217,7 @@ func _move(delta: float) -> void:
 		elif x > 0.0:
 			body.flip_h = false
 		_step_walk(body, delta)
+		Game.walk_outside_combat(delta, true)
 	else:
 		walk_clock = 0.0
 		var idle: Sprite2D = player.get_node("Body")
@@ -223,12 +225,13 @@ func _move(delta: float) -> void:
 			idle.frame = 0
 	_bob(moving)
 	var near := player.position.distance_to(foe.position) < 150.0
+	var hp_line := _hp_line()
 	if str(state.get("phase", "")) == "victory" or str(state.get("phase", "")) == "escaped":
-		hint.text = "Barren Wasteland\nZ fights the scavenger again. Esc returns to the title."
+		hint.text = "Barren Wasteland\n%s\nZ fights again. Esc returns to the title." % hp_line
 	elif near:
-		hint.text = "Ash Scavenger\nZ to fight. Esc returns to the title."
+		hint.text = "Ash Scavenger\n%s\nZ to fight. Esc returns to the title." % hp_line
 	else:
-		hint.text = "Barren Wasteland\nArrows or WASD move. The plate is one screen of a larger zone. Esc returns to the title."
+		hint.text = "Barren Wasteland\n%s\nArrows or WASD move. Esc returns to the title." % hp_line
 
 
 func _bob(moving: bool) -> void:
@@ -265,9 +268,22 @@ func _unhandled_input(event: InputEvent) -> void:
 			_activate(menu_index)
 
 
+func _hp_line() -> String:
+	Game.bind_class_hp()
+	var line := "HP %d/%d" % [Game.hp, Game.hp_max]
+	if Game.hp < Game.hp_max:
+		if Game.walk_regen < Game.WALK_REGEN_DELAY:
+			var left := int(Game.WALK_REGEN_DELAY - Game.walk_regen) + 1
+			line += "  ·  recovers after %ds of walking" % left
+		else:
+			line += "  ·  recovering while you walk"
+	return line
+
+
 func start_fight() -> void:
 	var seed_value := randi()
-	state = rules.new_encounter(Game.hero_name, Game.class_id, Game.inventory.duplicate(), seed_value)
+	Game.bind_class_hp()
+	state = rules.new_encounter(Game.hero_name, Game.class_id, Game.inventory.duplicate(), seed_value, Game.hp)
 	in_fight = true
 	fight_panel.visible = true
 	banner.visible = false
@@ -485,11 +501,13 @@ func _end_fight(kind: String) -> void:
 	in_fight = false
 	mode = "done"
 	Game.inventory = _carry_inventory()
+	var hero: Dictionary = state["combatants"]["hero"]
+	Game.note_hp(int(hero["hp"]), int(hero["hp_max"]))
 	banner.visible = true
 	if kind == "victory":
 		banner.text = "The scavenger falls."
 	elif kind == "escape":
-		banner.text = "You leave the fight."
+		banner.text = "You leave the fight. HP stays at %d." % Game.hp
 	else:
 		banner.text = "You fall in the ash."
 	fight_panel.visible = false

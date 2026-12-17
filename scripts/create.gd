@@ -128,4 +128,5 @@ func _begin() -> void:
 	Game.hero_name = hero_name
 	Game.class_id = _picked
 	Game.inventory = []
+	Game.clear_hp()
 	get_tree().change_scene_to_file("res://scenes/zone.tscn")

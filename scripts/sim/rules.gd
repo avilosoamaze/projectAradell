@@ -19,7 +19,7 @@ func amount(key: String) -> int:
 	return int(data["combat"]["amounts"][key])
 
 
-func new_encounter(hero_name: String, class_id: String, inventory: Array, seed_value: int) -> Dictionary:
+func new_encounter(hero_name: String, class_id: String, inventory: Array, seed_value: int, start_hp: int = -1) -> Dictionary:
 	var cls: Dictionary = data["classes"][class_id]
 	var foe: Dictionary = data["enemies"]["ash_scavenger"]
 	var state := {
@@ -33,8 +33,8 @@ func new_encounter(hero_name: String, class_id: String, inventory: Array, seed_v
 	}
 	state["combatants"]["hero"] = _blank_actor("hero", hero_name, "party", class_id, str(cls["sprite"]))
 	var hero: Dictionary = state["combatants"]["hero"]
-	hero["hp"] = int(cls["hp"])
 	hero["hp_max"] = int(cls["hp"])
+	hero["hp"] = int(cls["hp"]) if start_hp < 0 else clampi(start_hp, 0, int(cls["hp"]))
 	hero["mp"] = int(cls["mp"])
 	hero["mp_max"] = int(cls["mp"])
 	hero["speed"] = int(cls["speed"])
@@ -791,6 +791,7 @@ func run_tests() -> PackedStringArray:
 	_expect(errors, "images", _test_images())
 	_expect(errors, "steal", _test_steal())
 	_expect(errors, "classes", _test_each_class())
+	_expect(errors, "escape keeps hp", _test_escape_keeps_hp())
 	return errors
 
 
@@ -809,6 +810,34 @@ func _fill(state: Dictionary) -> String:
 		guard += 1
 	if str(state["waiting_on"]) == "":
 		return "gauge never readied the hero"
+	return ""
+
+
+func _test_escape_keeps_hp() -> String:
+	var state := new_encounter("DJCB", "thief", [], 21, 40)
+	if int(state["combatants"]["hero"]["hp"]) != 40:
+		return "fled hp did not enter the next fight"
+	if int(state["combatants"]["hero"]["hp_max"]) != int(data["classes"]["thief"]["hp"]):
+		return "max hp changed"
+	state["combatants"]["scavenger"]["speed"] = 0
+	_apply_hit(state, "scavenger", "hero", 7, false, "", "Bite")
+	var wounded := int(state["combatants"]["hero"]["hp"])
+	if wounded != 33:
+		return "setup hit %d" % wounded
+	var guard := 0
+	while str(state["phase"]) == "fight" and guard < 12:
+		state["waiting_on"] = "hero"
+		state["combatants"]["hero"]["ready"] = true
+		state["combatants"]["hero"]["gauge"] = 100.0
+		act(state, "hero", "escape", [], {})
+		guard += 1
+	if str(state["phase"]) != "escaped":
+		return "escape never succeeded"
+	if int(state["combatants"]["hero"]["hp"]) != wounded:
+		return "escape healed"
+	var again := new_encounter("DJCB", "thief", [], 22, wounded)
+	if int(again["combatants"]["hero"]["hp"]) != wounded:
+		return "next fight healed the escape"
 	return ""
 
 

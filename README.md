@@ -42,6 +42,8 @@ Esc in the zone still returns to the title and leaves the hot reload preview. La
 - Back out of a target list: X or Esc
 - Leave the zone for the title: Esc, while you are not choosing a command
 
+Fleeing or disengaging (the Escape command) does not heal. Hit points stay where the fight left them, and the next fight starts from that number. Walking outside combat for about a minute, then walking further, restores about 1 HP per second up to full. Standing still does not count. The map hint shows the current HP.
+
 Every class walks at the same speed. The thief's Fleet passive fills the battle gauge about twice as fast as the fire mage. It does not make the walk faster.
 
 ## The four classes
