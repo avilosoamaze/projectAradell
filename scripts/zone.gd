@@ -23,6 +23,9 @@ var gauge_box: VBoxContainer
 var hint: Label
 var banner: Label
 var summary: Label
+var profile_panel: PanelContainer
+var profile_label: Label
+var banner_token := 0
 var fight_panel: PanelContainer
 var textures := {}
 const WALK_COLUMNS := 4
@@ -182,19 +185,13 @@ func _tex(sprite_id: String) -> Texture2D:
 
 
 func _apply_sprite(body: Sprite2D, sprite_id: String) -> void:
-	var walk_path := "res://art/sprites/walk/%s.png" % sprite_id
-	if WALK_SHEETS.has(sprite_id) and FileAccess.file_exists(walk_path):
-		body.texture = _tex_path(walk_path)
-		body.hframes = WALK_COLUMNS
-		body.vframes = WALK_ROWS
-		if not body.has_meta("facing"):
-			body.set_meta("facing", 0)
-		body.frame_coords = Vector2i(0, int(body.get_meta("facing")))
-	else:
-		body.texture = _tex(sprite_id)
-		body.hframes = 1
-		body.vframes = 1
-		body.frame = 0
+	# Field bodies use the class plate sheet. The eight-row walk sheets from
+	# 7a18c93 draw the body off the feet, so the character clipped and vanished
+	# while crossing from one screen of the map to the next.
+	body.texture = _tex(sprite_id)
+	body.hframes = 3 if WALK_SHEETS.has(sprite_id) else 1
+	body.vframes = 1
+	body.frame = 0
 	body.flip_h = false
 	body.offset = Vector2.ZERO
 	var size := _frame_size(body)
@@ -218,10 +215,37 @@ func _build_ui() -> void:
 
 	hint = Label.new()
 	hint.position = Vector2(24, 16)
-	hint.size = Vector2(900, 64)
+	hint.size = Vector2(860, 64)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.text = "Barren Wasteland\nArrows or WASD move. The plate is one screen. Z talks. Esc returns to the title."
 	root.add_child(hint)
+
+	var profile_button := Button.new()
+	profile_button.name = "ProfileButton"
+	profile_button.text = "Profile"
+	profile_button.position = Vector2(980, 12)
+	profile_button.size = Vector2(148, 40)
+	profile_button.focus_mode = Control.FOCUS_NONE
+	profile_button.pressed.connect(_toggle_profile)
+	root.add_child(profile_button)
+
+	profile_panel = PanelContainer.new()
+	profile_panel.name = "Profile"
+	profile_panel.position = Vector2(330, 150)
+	profile_panel.size = Vector2(490, 320)
+	profile_panel.visible = false
+	root.add_child(profile_panel)
+	var profile_box := VBoxContainer.new()
+	profile_box.add_theme_constant_override("separation", 8)
+	profile_panel.add_child(profile_box)
+	profile_label = Label.new()
+	profile_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	profile_label.custom_minimum_size = Vector2(450, 220)
+	profile_box.add_child(profile_label)
+	var close_profile := Button.new()
+	close_profile.text = "Close"
+	close_profile.pressed.connect(_close_profile)
+	profile_box.add_child(close_profile)
 
 	banner = Label.new()
 	banner.position = Vector2(280, 120)
@@ -298,15 +322,17 @@ func _move(delta: float) -> void:
 		player.position += step
 		player.position.x = clampf(player.position.x, 24, map_size.x - 24)
 		player.position.y = clampf(player.position.y, 48, map_size.y - 24)
-		_step_walk(player.get_node("Body"), delta, Vector2(x, y))
+		var body: Sprite2D = player.get_node("Body")
+		if x < 0.0:
+			body.flip_h = true
+		elif x > 0.0:
+			body.flip_h = false
+		_step_walk(body, delta)
 		Game.walk_outside_combat(delta, true)
 	else:
 		walk_clock = 0.0
 		var idle: Sprite2D = player.get_node("Body")
-		idle.flip_h = false
-		if idle.vframes >= WALK_ROWS and not _pose_active(idle):
-			idle.frame_coords = Vector2i(0, int(idle.get_meta("facing", 0)))
-		elif idle.hframes > 1 and idle.vframes <= 1:
+		if idle.hframes > 1 and idle.vframes <= 1:
 			idle.frame = 0
 	_bob(moving)
 	var nearest := _nearest_foe()
@@ -335,6 +361,9 @@ func _bob(moving: bool) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_ESCAPE and not in_fight:
+			if profile_panel != null and profile_panel.visible:
+				_close_profile()
+				return
 			Game.inventory = _carry_inventory()
 			get_tree().change_scene_to_file("res://scenes/title.tscn")
 			return
@@ -358,7 +387,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _hp_line() -> String:
 	Game.bind_class_hp()
-	var line := "HP %d/%d" % [Game.hp, Game.hp_max]
+	var line := "Lv %d   HP %d/%d" % [Game.level, Game.hp, Game.hp_max]
 	if Game.hp < Game.hp_max:
 		if Game.walk_regen < Game.WALK_REGEN_DELAY:
 			var left := int(Game.WALK_REGEN_DELAY - Game.walk_regen) + 1
@@ -378,6 +407,7 @@ func start_fight() -> void:
 	fight_panel.visible = true
 	banner.visible = false
 	mode = "wait_gauge"
+	_dismiss_banner()
 	_set_body("hero", str(Game.class_def()["sprite"]))
 	_set_body("scavenger", sprite_id)
 	_play(rules.advance(state, 0.0))
@@ -596,17 +626,89 @@ func _end_fight(kind: String) -> void:
 	Game.inventory = _carry_inventory()
 	var hero: Dictionary = state["combatants"]["hero"]
 	Game.note_hp(int(hero["hp"]), int(hero["hp_max"]))
-	banner.visible = true
 	var fallen_name := str(state["combatants"]["scavenger"]["name"])
 	if kind == "victory":
-		banner.text = "%s falls." % fallen_name
+		_show_result("%s falls." % fallen_name)
+		_remove_dead_rat()
 	elif kind == "escape":
-		banner.text = "You leave the fight. HP stays at %d." % Game.hp
+		_show_result("You leave the fight. HP stays at %d." % Game.hp)
 	else:
-		banner.text = "You fall in the ash."
+		_show_result("You fall in the ash.")
 	fight_panel.visible = false
 	if is_instance_valid(foe):
 		foe.modulate = Color(1, 1, 1)
+
+
+func _show_result(text: String) -> void:
+	banner_token += 1
+	var token := banner_token
+	banner.text = text
+	banner.visible = true
+	var timer := get_tree().create_timer(2.4)
+	timer.timeout.connect(func() -> void:
+		if token != banner_token or not is_instance_valid(banner):
+			return
+		banner.visible = false
+		banner.text = ""
+	)
+
+
+func _dismiss_banner() -> void:
+	banner_token += 1
+	if banner != null:
+		banner.visible = false
+		banner.text = ""
+
+
+func _remove_dead_rat() -> void:
+	if not is_instance_valid(foe):
+		return
+	if str(foe.get_meta("enemy_id", "")) != "ash_rat":
+		return
+	var rat_id := str(foe.name)
+	field_foes.erase(foe)
+	actors.erase(rat_id)
+	foe.queue_free()
+
+
+func _toggle_profile() -> void:
+	if profile_panel.visible:
+		_close_profile()
+	else:
+		_open_profile()
+
+
+func _open_profile() -> void:
+	profile_label.text = _profile_text()
+	profile_panel.visible = true
+
+
+func _close_profile() -> void:
+	profile_panel.visible = false
+
+
+func _profile_text() -> String:
+	Game.bind_class_hp()
+	var cls: Dictionary = Game.class_def()
+	var hp_now := Game.hp
+	var mp_now := int(cls["mp"])
+	var mp_max := int(cls["mp"])
+	if in_fight and state.has("combatants") and state["combatants"].has("hero"):
+		var hero: Dictionary = state["combatants"]["hero"]
+		hp_now = int(hero["hp"])
+		mp_now = int(hero["mp"])
+		mp_max = int(hero.get("mp_max", mp_max))
+	return "%s\n%s\n\nLevel  %d\nHP  %d/%d\nMP  %d/%d\nGauge speed  %d\nWalk speed  %d" % [
+		Game.hero_name,
+		str(cls["name"]),
+		Game.level,
+		hp_now,
+		Game.hp_max,
+		mp_now,
+		mp_max,
+		int(cls["speed"]),
+		int(cls["map_speed"]),
+	]
 
 
 func _carry_inventory() -> Array:

@@ -40,7 +40,10 @@ Esc in the zone still returns to the title and leaves the hot reload preview. La
 - Fight, confirm: Z, Enter, or Space
 - Move the command cursor: up and down
 - Back out of a target list: X or Esc
-- Leave the zone for the title: Esc, while you are not choosing a command
+- Leave the zone for the title: Esc, while you are not choosing a command. Esc closes the profile first if it is open.
+- Profile: the Profile button. It shows level, HP, MP, and speeds. Level is on the map hint as well.
+
+A killed ash rat leaves the zone. The ash scavenger stays. The result line, such as "Ash Rat falls.", stays up for a moment and then clears. Fleeing still does not heal.
 
 Fleeing or disengaging (the Escape command) does not heal. Hit points stay where the fight left them, and the next fight starts from that number. Walking outside combat for about a minute, then walking further, restores about 1 HP per second up to full. Standing still does not count. The map hint shows the current HP.
 

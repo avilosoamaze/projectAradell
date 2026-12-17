@@ -11,6 +11,8 @@ var shot_dir := "/tmp/aradell-shots"
 ## -1 until a class is chosen. Combat writes the real value; escape does not heal it.
 var hp := -1
 var hp_max := -1
+## Characters start at level 1. The zone shows this; it is not sent by the client.
+var level := 1
 ## Seconds spent walking outside combat since the last fight ended.
 var walk_regen := 0.0
 var hp_fraction := 0.0
