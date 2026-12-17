@@ -166,8 +166,6 @@ func _build_foe() -> void:
 		var rat := _make_actor("vermin_%d" % index, "rat", spot, "Ash Rat")
 		rat.set_meta("enemy_id", "ash_rat")
 		rat.set_meta("sprite_id", "rat")
-		var rat_body: Sprite2D = rat.get_node("Body")
-		rat_body.scale = Vector2(2, 2)
 		_prepare_enemy_label(rat, "Ash Rat")
 		field_foes.append(rat)
 		index += 1
