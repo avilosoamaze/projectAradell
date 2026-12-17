@@ -8,6 +8,7 @@ var in_fight := false
 var actors := {}
 var player: Node2D
 var foe: Node2D
+var field_foes: Array[Node2D] = []
 var map_size := Vector2.ZERO
 var mode := "move"
 var menu: Array = []
@@ -78,7 +79,51 @@ func _build_hero() -> void:
 
 func _build_foe() -> void:
 	var plate_w: int = map_texture.get_width()
+	# Eight level-1 ash rats, off the path, one encounter at a time.
+	var spots: Array[Vector2] = [
+		Vector2(640, 180),
+		Vector2(960, 720),
+		Vector2(1600, 200),
+		Vector2(2000, 740),
+		Vector2(2600, 200),
+		Vector2(520, 1100),
+		Vector2(1700, 1280),
+		Vector2(2800, 1200),
+	]
+	var index := 1
+	for spot in spots:
+		var rat := _make_actor("vermin_%d" % index, "rat", spot, "Ash Rat")
+		rat.set_meta("enemy_id", "ash_rat")
+		rat.set_meta("sprite_id", "rat")
+		var rat_body: Sprite2D = rat.get_node("Body")
+		rat_body.scale = Vector2(2, 2)
+		field_foes.append(rat)
+		index += 1
 	foe = _make_actor("scavenger", "ash_scavenger", Vector2(plate_w * 2 + 480, 560), "Ash Scavenger")
+	foe.set_meta("enemy_id", "ash_scavenger")
+	foe.set_meta("sprite_id", "ash_scavenger")
+	field_foes.append(foe)
+
+
+func _nearest_foe() -> Node2D:
+	var best: Node2D = null
+	var best_d := 150.0
+	for node in field_foes:
+		if not is_instance_valid(node):
+			continue
+		var dist := player.position.distance_to(node.position)
+		if dist < best_d:
+			best = node
+			best_d = dist
+	return best
+
+
+func _combat_node(id: String) -> Node2D:
+	if id == "scavenger" and is_instance_valid(foe):
+		return foe
+	if actors.has(id):
+		return actors[id]
+	return null
 
 
 func _make_actor(id: String, sprite_id: String, pos: Vector2, actor_name: String) -> Node2D:
@@ -121,7 +166,7 @@ func _apply_sprite(body: Sprite2D, sprite_id: String) -> void:
 	body.hframes = WALK_FRAMES if WALK_SHEETS.has(sprite_id) else 1
 	body.frame = 0
 	var size := _frame_size(body)
-	body.position = Vector2(-size.x * 0.5, -size.y)
+	body.position = Vector2(-size.x * body.scale.x * 0.5, -size.y * body.scale.y)
 
 
 func _frame_size(body: Sprite2D) -> Vector2:
@@ -224,12 +269,13 @@ func _move(delta: float) -> void:
 		if idle.hframes > 1:
 			idle.frame = 0
 	_bob(moving)
-	var near := player.position.distance_to(foe.position) < 150.0
+	var nearest := _nearest_foe()
 	var hp_line := _hp_line()
 	if str(state.get("phase", "")) == "victory" or str(state.get("phase", "")) == "escaped":
 		hint.text = "Barren Wasteland\n%s\nZ fights again. Esc returns to the title." % hp_line
-	elif near:
-		hint.text = "Ash Scavenger\n%s\nZ to fight. Esc returns to the title." % hp_line
+	elif nearest != null:
+		var met: Label = nearest.get_node("Name")
+		hint.text = "%s\n%s\nZ to fight. Esc returns to the title." % [met.text, hp_line]
 	else:
 		hint.text = "Barren Wasteland\n%s\nArrows or WASD move. Esc returns to the title." % hp_line
 
@@ -243,7 +289,7 @@ func _bob(moving: bool) -> void:
 		if body == null or body.texture == null:
 			continue
 		var size := _frame_size(body)
-		body.position = Vector2(-size.x * 0.5, -size.y)
+		body.position = Vector2(-size.x * body.scale.x * 0.5, -size.y * body.scale.y)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -253,7 +299,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_tree().change_scene_to_file("res://scenes/title.tscn")
 			return
 		if not in_fight and (event.keycode == KEY_Z or event.keycode == KEY_ENTER or event.keycode == KEY_SPACE):
-			if player.position.distance_to(foe.position) < 150.0:
+			var nearest := _nearest_foe()
+			if nearest != null:
+				foe = nearest
 				start_fight()
 			return
 		if not in_fight:
@@ -283,13 +331,15 @@ func _hp_line() -> String:
 func start_fight() -> void:
 	var seed_value := randi()
 	Game.bind_class_hp()
-	state = rules.new_encounter(Game.hero_name, Game.class_id, Game.inventory.duplicate(), seed_value, Game.hp)
+	var enemy_id := str(foe.get_meta("enemy_id", "ash_scavenger"))
+	var sprite_id := str(foe.get_meta("sprite_id", "ash_scavenger"))
+	state = rules.new_encounter(Game.hero_name, Game.class_id, Game.inventory.duplicate(), seed_value, Game.hp, enemy_id)
 	in_fight = true
 	fight_panel.visible = true
 	banner.visible = false
 	mode = "wait_gauge"
 	_set_body("hero", str(Game.class_def()["sprite"]))
-	_set_body("scavenger", "ash_scavenger")
+	_set_body("scavenger", sprite_id)
 	_play(rules.advance(state, 0.0))
 	_refresh_gauges()
 
@@ -483,11 +533,14 @@ func _play(events: Array) -> void:
 		elif kind == "spawn":
 			_spawn_image(str(event["id"]), str(event["sprite"]))
 		elif kind == "down":
-			if str(event["id"]) != "hero" and str(event["id"]) != "scavenger" and actors.has(str(event["id"])):
-				actors[str(event["id"])].queue_free()
+			var fallen := _combat_node(str(event["id"]))
+			if fallen == null:
+				pass
+			elif str(event["id"]) != "hero" and str(event["id"]) != "scavenger":
+				fallen.queue_free()
 				actors.erase(str(event["id"]))
-			elif actors.has(str(event["id"])):
-				actors[str(event["id"])].modulate = Color(0.45, 0.45, 0.45)
+			else:
+				fallen.modulate = Color(0.45, 0.45, 0.45)
 		elif kind == "victory" or kind == "defeat" or kind == "escape":
 			_end_fight(kind)
 	if in_fight or fight_panel.visible:
@@ -504,15 +557,16 @@ func _end_fight(kind: String) -> void:
 	var hero: Dictionary = state["combatants"]["hero"]
 	Game.note_hp(int(hero["hp"]), int(hero["hp_max"]))
 	banner.visible = true
+	var fallen_name := str(state["combatants"]["scavenger"]["name"])
 	if kind == "victory":
-		banner.text = "The scavenger falls."
+		banner.text = "%s falls." % fallen_name
 	elif kind == "escape":
 		banner.text = "You leave the fight. HP stays at %d." % Game.hp
 	else:
 		banner.text = "You fall in the ash."
 	fight_panel.visible = false
-	if actors.has("scavenger"):
-		actors["scavenger"].modulate = Color(1, 1, 1)
+	if is_instance_valid(foe):
+		foe.modulate = Color(1, 1, 1)
 
 
 func _carry_inventory() -> Array:
@@ -538,9 +592,10 @@ func _step_walk(body: Sprite2D, delta: float) -> void:
 
 
 func _set_body(id: String, sprite_id: String) -> void:
-	if not actors.has(id) or not is_instance_valid(actors[id]):
+	var node := _combat_node(id)
+	if node == null:
 		return
-	var body: Sprite2D = actors[id].get_node("Body")
+	var body: Sprite2D = node.get_node("Body")
 	_apply_sprite(body, sprite_id)
 	body.modulate = Color(0.62, 0.82, 1.0, 0.9) if id.begins_with("image_") else Color(1, 1, 1)
 
@@ -560,13 +615,14 @@ func _burst(fire: bool) -> void:
 
 
 func _puff(id: String) -> void:
-	if not actors.has(id):
+	var node := _combat_node(id)
+	if node == null:
 		return
 	var puff := Sprite2D.new()
 	puff.texture = _tex("puff")
 	puff.hframes = 4
 	puff.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	puff.position = actors[id].position + Vector2(0, -40)
+	puff.position = node.position + Vector2(0, -40)
 	add_child(puff)
 	var tween := create_tween()
 	tween.tween_interval(0.35)

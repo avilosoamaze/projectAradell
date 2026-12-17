@@ -19,6 +19,7 @@
       "mug": 3,
       "bomb": 12,
       "nip": 2,
+      "bite": 4,
       "strike": 10,
       "ash_wave": 7,
       "potion": 30,
@@ -298,6 +299,17 @@
       "area": false,
       "summary": "Spend the gauge and do nothing."
     },
+    "bite": {
+      "name": "Bite",
+      "mp": 0,
+      "spell": false,
+      "target": "one_ally",
+      "resolve": "damage",
+      "amount": "bite",
+      "element": "",
+      "area": false,
+      "summary": "A weak bite. No status."
+    },
     "strike": {
       "name": "Strike",
       "mp": 0,
@@ -351,6 +363,21 @@
     }
   },
   "enemies": {
+    "ash_rat": {
+      "name": "Ash Rat",
+      "level": 1,
+      "sprite": "rat",
+      "hp": 32,
+      "mp": 0,
+      "speed": 6,
+      "polymorph": true,
+      "boons": [],
+      "ai_opening": "bite",
+      "ai_cycle": ["bite"],
+      "steal": [
+        {"item_id": "potion", "count": 1, "weight": 1, "flag": "extra"}
+      ]
+    },
     "ash_scavenger": {
       "name": "Ash Scavenger",
       "sprite": "ash_scavenger",

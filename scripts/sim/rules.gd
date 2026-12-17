@@ -19,9 +19,9 @@ func amount(key: String) -> int:
 	return int(data["combat"]["amounts"][key])
 
 
-func new_encounter(hero_name: String, class_id: String, inventory: Array, seed_value: int, start_hp: int = -1) -> Dictionary:
+func new_encounter(hero_name: String, class_id: String, inventory: Array, seed_value: int, start_hp: int = -1, enemy_id: String = "ash_scavenger") -> Dictionary:
 	var cls: Dictionary = data["classes"][class_id]
-	var foe: Dictionary = data["enemies"]["ash_scavenger"]
+	var foe: Dictionary = data["enemies"][enemy_id]
 	var state := {
 		"rng_seed": seed_value,
 		"rng_state": 0,
@@ -41,7 +41,7 @@ func new_encounter(hero_name: String, class_id: String, inventory: Array, seed_v
 	hero["ai"] = "player"
 	hero["inventory"] = inventory.duplicate(true)
 	var rows: Array = []
-	for row in foe["steal"]:
+	for row in foe.get("steal", []):
 		rows.append((row as Dictionary).duplicate(true))
 	state["combatants"]["scavenger"] = _blank_actor("scavenger", str(foe["name"]), "enemy", "", str(foe["sprite"]))
 	var enemy: Dictionary = state["combatants"]["scavenger"]
@@ -50,9 +50,11 @@ func new_encounter(hero_name: String, class_id: String, inventory: Array, seed_v
 	enemy["speed"] = int(foe["speed"])
 	enemy["ai"] = "enemy"
 	enemy["polymorph_ok"] = bool(foe["polymorph"])
-	enemy["boons"] = (foe["boons"] as Array).duplicate(true)
+	enemy["boons"] = []
+	for boon in foe.get("boons", []):
+		enemy["boons"].append((boon as Dictionary).duplicate(true))
 	enemy["steal_rows"] = rows
-	enemy["enemy_id"] = "ash_scavenger"
+	enemy["enemy_id"] = enemy_id
 	return state
 
 
@@ -792,6 +794,7 @@ func run_tests() -> PackedStringArray:
 	_expect(errors, "steal", _test_steal())
 	_expect(errors, "classes", _test_each_class())
 	_expect(errors, "escape keeps hp", _test_escape_keeps_hp())
+	_expect(errors, "ash rat", _test_ash_rat())
 	return errors
 
 
@@ -810,6 +813,32 @@ func _fill(state: Dictionary) -> String:
 		guard += 1
 	if str(state["waiting_on"]) == "":
 		return "gauge never readied the hero"
+	return ""
+
+
+func _test_ash_rat() -> String:
+	var rat: Dictionary = data["enemies"]["ash_rat"]
+	if int(rat["level"]) != 1:
+		return "level"
+	if int(rat["hp"]) > 36 or int(rat["speed"]) >= int(data["classes"]["fire_mage"]["speed"]):
+		return "not weak"
+	if not (rat["boons"] as Array).is_empty():
+		return "has a boon"
+	if str(rat["ai_opening"]) != "bite":
+		return "opening is not bite"
+	for step in rat["ai_cycle"]:
+		if str(step) != "bite":
+			return "cycle is not only bite"
+	var bite: Dictionary = data["abilities"]["bite"]
+	if str(bite["resolve"]) != "damage" or bool(bite.get("spell", false)) or bool(bite.get("area", false)):
+		return "bite is not a plain hit"
+	var state := new_encounter("DJCB", "fire_mage", [], 40, -1, "ash_rat")
+	if str(state["combatants"]["scavenger"]["enemy_id"]) != "ash_rat":
+		return "fight did not use the rat"
+	if int(state["combatants"]["scavenger"]["hp"]) != 32:
+		return "rat hp"
+	if not (state["combatants"]["scavenger"]["boons"] as Array).is_empty():
+		return "rat entered with a boon"
 	return ""
 
 

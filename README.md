@@ -10,7 +10,7 @@ This project is pinned to **Godot 4.8 stable** (10 December 2026). Do not open i
 2. Open this folder in that editor (`project.godot`).
 3. Press F5.
 
-The title says **Project Aradell**. Choose a name and one of the four classes, then walk the wastes. The ash scavenger is two screens to the east, on the dirt path.
+The title says **Project Aradell**. Choose a name and one of the four classes, then walk the wastes. Eight level-1 ash rats wait off the path. Each one only bites. The ash scavenger is still two screens to the east, on the dirt path.
 
 ## Hot reload preview
 
