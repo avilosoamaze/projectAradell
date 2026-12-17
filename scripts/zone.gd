@@ -25,6 +25,7 @@ var banner: Label
 var summary: Label
 var profile_panel: PanelContainer
 var profile_label: Label
+var profile_xp_bar: ProgressBar
 var banner_token := 0
 var fight_panel: PanelContainer
 var textures := {}
@@ -264,7 +265,7 @@ func _build_ui() -> void:
 	profile_panel = PanelContainer.new()
 	profile_panel.name = "Profile"
 	profile_panel.position = Vector2(330, 150)
-	profile_panel.size = Vector2(490, 360)
+	profile_panel.size = Vector2(490, 420)
 	profile_panel.visible = false
 	root.add_child(profile_panel)
 	var profile_box := VBoxContainer.new()
@@ -272,8 +273,13 @@ func _build_ui() -> void:
 	profile_panel.add_child(profile_box)
 	profile_label = Label.new()
 	profile_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	profile_label.custom_minimum_size = Vector2(450, 220)
+	profile_label.custom_minimum_size = Vector2(450, 240)
 	profile_box.add_child(profile_label)
+	profile_xp_bar = ProgressBar.new()
+	profile_xp_bar.name = "XpBar"
+	profile_xp_bar.show_percentage = false
+	profile_xp_bar.custom_minimum_size = Vector2(450, 18)
+	profile_box.add_child(profile_xp_bar)
 	var save_row := HBoxContainer.new()
 	save_row.add_theme_constant_override("separation", 12)
 	profile_box.add_child(save_row)
@@ -332,6 +338,7 @@ func _build_ui() -> void:
 
 
 func _process(delta: float) -> void:
+	_refresh_profile_xp_if_open()
 	if in_fight:
 		if state.is_empty():
 			return
@@ -693,6 +700,7 @@ func _end_fight(kind: String) -> void:
 	Game.note_mp(int(hero["mp"]), int(hero.get("mp_max", Game.mp_max)))
 	var fallen_name := str(state["combatants"]["scavenger"]["name"])
 	if kind == "victory":
+		Game.grant_xp(_victory_xp())
 		_show_result("%s falls." % fallen_name)
 		_remove_dead_rat()
 	elif kind == "escape":
@@ -747,7 +755,10 @@ func _toggle_profile() -> void:
 
 func _open_profile() -> void:
 	profile_label.text = _profile_text()
+	_apply_xp_bar()
 	profile_panel.visible = true
+	profile_panel.set_meta("shown_xp", Game.xp)
+	profile_panel.set_meta("shown_level", Game.level)
 
 
 func _close_profile() -> void:
@@ -780,10 +791,12 @@ func _profile_text() -> String:
 		hp_now = int(hero["hp"])
 		mp_now = int(hero["mp"])
 		mp_max = int(hero.get("mp_max", mp_max))
-	return "%s\n%s\n\nLevel  %d\nHP  %d/%d\nMP  %d/%d\nGauge speed  %d\nWalk speed  %d" % [
+	return "%s\n%s\n\nLevel  %d\nXP  %d / %d\nHP  %d/%d\nMP  %d/%d\nGauge speed  %d\nWalk speed  %d" % [
 		Game.hero_name,
 		str(cls["name"]),
 		Game.level,
+		Game.xp,
+		Game.xp_to_next_level(),
 		hp_now,
 		Game.hp_max,
 		mp_now,
@@ -791,6 +804,37 @@ func _profile_text() -> String:
 		int(cls["speed"]),
 		int(cls["map_speed"]),
 	]
+
+
+func _apply_xp_bar() -> void:
+	if profile_xp_bar == null:
+		return
+	var need := maxi(Game.xp_to_next_level(), 1)
+	profile_xp_bar.max_value = need
+	profile_xp_bar.value = mini(Game.xp, need)
+
+
+func _refresh_profile_xp_if_open() -> void:
+	if profile_panel == null or not profile_panel.visible:
+		return
+	if int(profile_panel.get_meta("shown_xp", -1)) == Game.xp and int(profile_panel.get_meta("shown_level", -1)) == Game.level:
+		return
+	profile_label.text = _profile_text()
+	_apply_xp_bar()
+	profile_panel.set_meta("shown_xp", Game.xp)
+	profile_panel.set_meta("shown_level", Game.level)
+
+
+## Level-1 on-level fights grant 3 XP. The amount scales with (level + 5) squared.
+## An enemy with no level counts as the character's level.
+func _victory_xp() -> int:
+	var fight_level := Game.level
+	if state.has("combatants") and state["combatants"].has("scavenger"):
+		var enemy_id := str(state["combatants"]["scavenger"].get("enemy_id", ""))
+		var enemies: Dictionary = Game.rules_data.get("enemies", {})
+		if enemies.has(enemy_id) and (enemies[enemy_id] as Dictionary).has("level"):
+			fight_level = int((enemies[enemy_id] as Dictionary)["level"])
+	return Game.xp_for_on_level_fight(fight_level)
 
 
 func _carry_inventory() -> Array:

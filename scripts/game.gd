@@ -23,6 +23,8 @@ var mp := -1
 var mp_max := -1
 ## Characters start at level 1. The zone shows this; it is not sent by the client.
 var level := 1
+## Progress toward the next level. The profile bar reads this.
+var xp := 0
 ## Seconds spent walking outside combat since the last fight ended.
 var walk_regen := 0.0
 var hp_fraction := 0.0
@@ -80,11 +82,33 @@ func note_mp(current: int, maximum: int) -> void:
 	mp = clampi(current, 0, mp_max)
 
 
+## XP to the next level is 100 times (level + 5) squared.
+func xp_to_next_level() -> int:
+	var step := level + 5
+	return 100 * step * step
+
+
+## An on-level fight grants XP scaled from 3 at level 1, using that same curve.
+func xp_for_on_level_fight(fight_level: int) -> int:
+	var step := maxi(fight_level, 1) + 5
+	return int(3 * step * step / 36.0)
+
+
+func grant_xp(amount: int) -> void:
+	if amount <= 0:
+		return
+	xp += amount
+	while xp >= xp_to_next_level():
+		xp -= xp_to_next_level()
+		level += 1
+
+
 func reset_run() -> void:
 	hero_name = "Wanderer"
 	class_id = ""
 	inventory = []
 	level = 1
+	xp = 0
 	active_save_path = ""
 	clear_hp()
 

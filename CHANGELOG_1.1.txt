@@ -8,3 +8,4 @@ Version 1.1
 - New Game can enter the wasteland. The ash rat check was passing the enemy id where starting MP is expected
 - Title Continue opens character select; each save lives in user://saves/ (legacy user://aradell_save.json still listed)
 - Profile Save and Exit writes the character and returns to the title without closing the panel flow for Save alone
+- The profile shows an XP bar beside level, HP, MP, and speed. Next level costs 100 times (level + 5) squared, and an on-level fight starts at 3 XP at level 1.
