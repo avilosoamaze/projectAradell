@@ -451,15 +451,17 @@ func _move(delta: float) -> void:
 		player.position.x = clampf(player.position.x, 24, map_size.x - 24)
 		player.position.y = clampf(player.position.y, 48, map_size.y - 24)
 		var body: Sprite2D = player.get_node("Body")
-		if x < 0.0:
+		# Up, including the up-left and up-right diagonals, uses the back walk.
+		# Straight left and right, and the down diagonals, keep the front turn.
+		if y < 0.0:
+			body.flip_h = false
+			_show_back(body, true)
+		elif x < 0.0:
 			body.flip_h = true
 			_show_back(body, false)
 		elif x > 0.0:
 			body.flip_h = false
 			_show_back(body, false)
-		elif y < 0.0:
-			body.flip_h = false
-			_show_back(body, true)
 		else:
 			_show_back(body, false)
 		_step_walk(body, delta)
