@@ -846,7 +846,7 @@ func _test_ash_rat() -> String:
 	var bite: Dictionary = data["abilities"]["bite"]
 	if str(bite["resolve"]) != "damage" or bool(bite.get("spell", false)) or bool(bite.get("area", false)):
 		return "bite is not a plain hit"
-	var state := new_encounter("DJCB", "fire_mage", [], 40, -1, "ash_rat")
+	var state := new_encounter("DJCB", "fire_mage", [], 40, -1, -1, "ash_rat")
 	if str(state["combatants"]["scavenger"]["enemy_id"]) != "ash_rat":
 		return "fight did not use the rat"
 	if int(state["combatants"]["scavenger"]["hp"]) != 32:

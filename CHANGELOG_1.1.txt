@@ -5,3 +5,4 @@ Version 1.1
 - Profile panel Save button; Esc to title and quitting the game also write the save
 - Persists name, class, level, HP, MP, inventory, walk regen timers, wasteland position, and defeated ash rats
 - Gauge speed and walk speed are stored in the save and match the class rules on load
+- New Game can enter the wasteland. The ash rat check was passing the enemy id where starting MP is expected
