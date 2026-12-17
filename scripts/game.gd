@@ -5,6 +5,7 @@ var hero_name := "Wanderer"
 var class_id := ""
 var inventory: Array = []
 var demo := false
+var hot_reload_preview := false
 var shot_dir := "/tmp/aradell-shots"
 
 

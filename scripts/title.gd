@@ -7,6 +7,7 @@ var _leaving := false
 
 
 func _ready() -> void:
+	Game.hot_reload_preview = false
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	offset_left = 0.0
 	offset_top = 0.0
@@ -72,6 +73,16 @@ func _ready() -> void:
 	column.add_child(button)
 	button.grab_focus()
 
+	var hot_reload := Button.new()
+	hot_reload.name = "HotReloadPreview"
+	hot_reload.text = "Hot reload preview"
+	hot_reload.custom_minimum_size = Vector2(320, 64)
+	hot_reload.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	hot_reload.focus_mode = Control.FOCUS_ALL
+	hot_reload.mouse_filter = Control.MOUSE_FILTER_STOP
+	hot_reload.pressed.connect(_open_hot_reload_preview)
+	column.add_child(hot_reload)
+
 	var note := Label.new()
 	note.text = "Godot 4.8 stable  ·  one screen is not the whole zone"
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -92,6 +103,16 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_accept"):
 		_new_game()
 		get_viewport().set_input_as_handled()
+
+
+func _open_hot_reload_preview() -> void:
+	if _leaving:
+		return
+	_leaving = true
+	var err := get_tree().change_scene_to_file("res://scenes/hot_reload_preview.tscn")
+	if err != OK:
+		_leaving = false
+		push_error("Could not open the hot reload preview (%s)" % err)
 
 
 func _new_game() -> void:

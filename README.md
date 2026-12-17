@@ -12,6 +12,28 @@ This project is pinned to **Godot 4.8 stable** (10 December 2026). Do not open i
 
 The title says **Project Aradell**. Choose a name and one of the four classes, then walk the wastes. The ash scavenger is two screens to the east, on the dirt path.
 
+## Hot reload preview
+
+The hot reload preview is a game window that stays open on the first zone. When scripts, scenes, art, or `data/rules.json` change on disk, that same window hot reloads the zone. You do not close it, and you do not press F5 again for those changes.
+
+F5 alone opens the title. It does not start the hot reload preview, and a normal play session does not hot reload.
+
+1. Open this folder in Godot 4.8 stable (`project.godot`).
+2. In the FileSystem dock, double-click `scenes/hot_reload_preview.tscn`.
+3. Press F6 (Play Scene). The window title is **Project Aradell — Hot Reload Preview**. A gold line at the bottom reads **Hot reload preview**.
+4. Leave that window open. Walk with the arrows or WASD. The first zone is what the window shows, including whoever is already created. With no character yet, it uses a Fire Mage named Wanderer.
+5. When this branch updates, the hot reload preview reloads the first zone by itself after the files settle. The bottom line says **Hot reload preview — waiting for files to settle**, then **Hot reload preview** again.
+
+The same window can be opened from the title: press F5, then click **Hot reload preview**.
+
+From a terminal, with Godot 4.8 on the path:
+
+```
+godot --path . res://scenes/hot_reload_preview.tscn
+```
+
+Esc in the zone still returns to the title and leaves the hot reload preview. Launch the hot reload preview again to keep watching. Changes to `scripts/hot_reload_preview.gd`, `scripts/game.gd`, or `project.godot` need that fresh launch. Everything else the zone uses hot reloads in the open window.
+
 ## Controls
 
 - Move: arrow keys or WASD. Each class has a short walk cycle. The standing frame is the class plate.
