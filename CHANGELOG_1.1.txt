@@ -1,5 +1,6 @@
 Version 1.1
 
+- Original title screen theme (audio/title-theme.ogg); loops on the title with a 1.4 second fade in and out
 - Save and load via user://aradell_save.json (FileAccess JSON)
 - Title screen shows Continue when a save exists; New Game clears the save on character enter
 - Profile panel Save button; Esc to title and quitting the game also write the save

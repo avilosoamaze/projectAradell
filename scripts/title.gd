@@ -3,10 +3,17 @@ extends Control
 
 const UiThemeScript = preload("res://scripts/ui_theme.gd")
 
+const TITLE_THEME := "res://audio/title-theme.ogg"
+const TITLE_FADE_SEC := 1.4
+
 var _leaving := false
+var title_music: AudioStreamPlayer
+var title_fade: Tween
+var title_token := 0
 
 
 func _ready() -> void:
+	_prepare_title_music()
 	Game.hot_reload_preview = false
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	offset_left = 0.0
@@ -106,6 +113,8 @@ func _ready() -> void:
 	note.add_theme_color_override("font_color", Color("8a7a6a"))
 	column.add_child(note)
 
+	_fade_title_in()
+
 	if Game.demo:
 		await get_tree().create_timer(0.35).timeout
 		await Game.shot("title")
@@ -120,31 +129,78 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+func _prepare_title_music() -> void:
+	title_music = AudioStreamPlayer.new()
+	title_music.name = "TitleTheme"
+	add_child(title_music)
+	if not FileAccess.file_exists(TITLE_THEME):
+		push_error("Title theme is missing at %s" % TITLE_THEME)
+		return
+	var bytes := FileAccess.get_file_as_bytes(TITLE_THEME)
+	var stream := AudioStreamOggVorbis.load_from_buffer(bytes)
+	if stream == null:
+		push_error("Could not read the title theme")
+		return
+	stream.loop = true
+	title_music.stream = stream
+	title_music.volume_linear = 0.0
+
+
+func _fade_title_in() -> void:
+	if title_music == null or title_music.stream == null:
+		return
+	title_token += 1
+	if title_fade != null:
+		title_fade.kill()
+	if not title_music.playing:
+		title_music.volume_linear = 0.0
+		title_music.play()
+	title_fade = create_tween()
+	title_fade.set_trans(Tween.TRANS_SINE)
+	title_fade.set_ease(Tween.EASE_IN_OUT)
+	title_fade.tween_property(title_music, "volume_linear", 1.0, TITLE_FADE_SEC)
+
+
+func _fade_title_out() -> void:
+	if title_music == null or title_music.stream == null or not title_music.playing:
+		return
+	title_token += 1
+	var token := title_token
+	if title_fade != null:
+		title_fade.kill()
+	title_fade = create_tween()
+	title_fade.set_trans(Tween.TRANS_SINE)
+	title_fade.set_ease(Tween.EASE_IN_OUT)
+	title_fade.tween_property(title_music, "volume_linear", 0.0, TITLE_FADE_SEC)
+	title_fade.tween_callback(func() -> void:
+		if token == title_token and title_music != null:
+			title_music.stop()
+	)
+
+
+func _leave_title(scene_path: String) -> void:
+	if _leaving:
+		return
+	_leaving = true
+	_fade_title_out()
+	var err := get_tree().change_scene_to_file(scene_path)
+	if err != OK:
+		_leaving = false
+		_fade_title_in()
+		push_error("Could not change scene (%s)" % err)
+
+
 func _open_hot_reload_preview() -> void:
 	if _leaving:
 		return
-	_leaving = true
-	var err := get_tree().change_scene_to_file("res://scenes/hot_reload_preview.tscn")
-	if err != OK:
-		_leaving = false
-		push_error("Could not open the hot reload preview (%s)" % err)
-
-
+	_leave_title("res://scenes/hot_reload_preview.tscn")
 func _new_game() -> void:
 	if _leaving:
 		return
-	_leaving = true
-	var err := get_tree().change_scene_to_file("res://scenes/create.tscn")
-	if err != OK:
-		_leaving = false
-		push_error("Could not open character create (%s)" % err)
+	_leave_title("res://scenes/create.tscn")
 
 
 func _continue_game() -> void:
 	if _leaving:
 		return
-	_leaving = true
-	var err := get_tree().change_scene_to_file("res://scenes/character_select.tscn")
-	if err != OK:
-		_leaving = false
-		push_error("Could not open character select (%s)" % err)
+	_leave_title("res://scenes/character_select.tscn")
