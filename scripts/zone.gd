@@ -44,7 +44,11 @@ var map_texture: Texture2D
 var battle_music: AudioStreamPlayer
 var battle_fade: Tween
 var battle_token := 0
+var field_music: AudioStreamPlayer
+var field_fade: Tween
+var field_token := 0
 const BATTLE_THEME := "res://audio/battle-theme.ogg"
+const FIELD_THEME := "res://audio/wasteland-field.ogg"
 const BATTLE_FADE_SEC := 1.4
 
 
@@ -54,6 +58,7 @@ const ZONE_ID := "wasteland"
 func _ready() -> void:
 	Game.zone_id = ZONE_ID
 	_prepare_battle_music()
+	_prepare_field_music()
 	_build_map()
 	_build_hero()
 	_build_foe()
@@ -63,6 +68,7 @@ func _ready() -> void:
 		_anim_preview()
 	elif Game.demo:
 		_demo()
+	_fade_field_in()
 
 
 func _build_map() -> void:
@@ -519,6 +525,7 @@ func start_fight() -> void:
 	_refresh_gauges()
 	if in_fight and mode == "wait_gauge":
 		_show_run()
+	_fade_field_out()
 	_fade_battle_in()
 
 
@@ -745,6 +752,7 @@ func _play(events: Array) -> void:
 
 func _end_fight(kind: String) -> void:
 	_fade_battle_out()
+	_fade_field_in()
 	in_fight = false
 	mode = "done"
 	Game.inventory = _carry_inventory()
@@ -1357,6 +1365,55 @@ func _fade_battle_out() -> void:
 	battle_fade.tween_callback(func() -> void:
 		if token == battle_token and battle_music != null:
 			battle_music.stop()
+	)
+
+
+func _prepare_field_music() -> void:
+	field_music = AudioStreamPlayer.new()
+	field_music.name = "FieldTheme"
+	add_child(field_music)
+	if not FileAccess.file_exists(FIELD_THEME):
+		push_error("Field theme is missing at %s" % FIELD_THEME)
+		return
+	var bytes := FileAccess.get_file_as_bytes(FIELD_THEME)
+	var stream := AudioStreamOggVorbis.load_from_buffer(bytes)
+	if stream == null:
+		push_error("Could not read the field theme")
+		return
+	stream.loop = true
+	field_music.stream = stream
+	field_music.volume_linear = 0.0
+
+
+func _fade_field_in() -> void:
+	if field_music == null or field_music.stream == null:
+		return
+	field_token += 1
+	if field_fade != null:
+		field_fade.kill()
+	if not field_music.playing:
+		field_music.volume_linear = 0.0
+		field_music.play()
+	field_fade = create_tween()
+	field_fade.set_trans(Tween.TRANS_SINE)
+	field_fade.set_ease(Tween.EASE_IN_OUT)
+	field_fade.tween_property(field_music, "volume_linear", 1.0, BATTLE_FADE_SEC)
+
+
+func _fade_field_out() -> void:
+	if field_music == null or field_music.stream == null or not field_music.playing:
+		return
+	field_token += 1
+	var token := field_token
+	if field_fade != null:
+		field_fade.kill()
+	field_fade = create_tween()
+	field_fade.set_trans(Tween.TRANS_SINE)
+	field_fade.set_ease(Tween.EASE_IN_OUT)
+	field_fade.tween_property(field_music, "volume_linear", 0.0, BATTLE_FADE_SEC)
+	field_fade.tween_callback(func() -> void:
+		if token == field_token and field_music != null:
+			field_music.stop()
 	)
 
 
