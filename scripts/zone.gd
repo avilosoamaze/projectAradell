@@ -154,12 +154,59 @@ func _build_foe() -> void:
 		rat.set_meta("sprite_id", "rat")
 		var rat_body: Sprite2D = rat.get_node("Body")
 		rat_body.scale = Vector2(2, 2)
+		_prepare_enemy_label(rat, "Ash Rat")
 		field_foes.append(rat)
 		index += 1
 	foe = _make_actor("scavenger", "ash_scavenger", Vector2(plate_w * 2 + 480, 560), "Ash Scavenger")
 	foe.set_meta("enemy_id", "ash_scavenger")
 	foe.set_meta("sprite_id", "ash_scavenger")
+	_prepare_enemy_label(foe, "Ash Scavenger")
 	field_foes.append(foe)
+
+
+func _enemy_record(enemy_id: String) -> Dictionary:
+	var enemies: Dictionary = rules.data.get("enemies", {})
+	if enemies.has(enemy_id) and enemies[enemy_id] is Dictionary:
+		return enemies[enemy_id]
+	return {}
+
+
+func _enemy_level(enemy_id: String) -> int:
+	var record := _enemy_record(enemy_id)
+	if record.has("level"):
+		return maxi(int(record["level"]), 1)
+	return 1
+
+
+func _enemy_title(enemy_id: String, actor_name: String) -> String:
+	var record := _enemy_record(enemy_id)
+	var shown := str(record.get("name", actor_name))
+	return "%s LV %d" % [shown, _enemy_level(enemy_id)]
+
+
+func _prepare_enemy_label(node: Node2D, actor_name: String) -> void:
+	node.set_meta("actor_name", actor_name)
+	var label: Label = node.get_node("Name")
+	label.text = _enemy_title(str(node.get_meta("enemy_id", "")), actor_name)
+	label.visible = false
+	label.size = Vector2(240, 24)
+	label.position.x = -120
+
+
+func _refresh_enemy_labels() -> void:
+	var nearest: Node2D = null
+	if not in_fight:
+		nearest = _nearest_foe()
+	for node in field_foes:
+		if not is_instance_valid(node):
+			continue
+		var label := node.get_node_or_null("Name") as Label
+		if label == null:
+			continue
+		var show := node == nearest
+		label.visible = show
+		if show:
+			label.text = _enemy_title(str(node.get_meta("enemy_id", "")), str(node.get_meta("actor_name", label.text)))
 
 
 func _nearest_foe() -> Node2D:
@@ -391,6 +438,7 @@ func _move(delta: float) -> void:
 		if idle.hframes > 1 and idle.vframes <= 1:
 			idle.frame = 0
 	_bob(moving)
+	_refresh_enemy_labels()
 	var nearest := _nearest_foe()
 	var hp_line := _hp_line()
 	if str(state.get("phase", "")) == "victory" or str(state.get("phase", "")) == "escaped":
@@ -460,6 +508,7 @@ func start_fight() -> void:
 	Game.bind_class_mp()
 	state = rules.new_encounter(Game.hero_name, Game.class_id, Game.inventory.duplicate(), seed_value, Game.hp, Game.mp, enemy_id)
 	in_fight = true
+	_refresh_enemy_labels()
 	fight_panel.visible = true
 	banner.visible = false
 	mode = "wait_gauge"

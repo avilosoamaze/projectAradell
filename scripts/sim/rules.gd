@@ -810,6 +810,7 @@ func run_tests() -> PackedStringArray:
 	_expect(errors, "escape keeps hp", _test_escape_keeps_hp())
 	_expect(errors, "run keeps hp", _test_run_keeps_hp())
 	_expect(errors, "ash rat", _test_ash_rat())
+	_expect(errors, "enemy levels", _test_enemy_levels())
 	return errors
 
 
@@ -828,6 +829,16 @@ func _fill(state: Dictionary) -> String:
 		guard += 1
 	if str(state["waiting_on"]) == "":
 		return "gauge never readied the hero"
+	return ""
+
+
+func _test_enemy_levels() -> String:
+	var rat := int(data["enemies"]["ash_rat"]["level"])
+	var scavenger := int(data["enemies"]["ash_scavenger"]["level"])
+	if rat != 1:
+		return "ash rat is not level 1"
+	if scavenger != 2:
+		return "ash scavenger is not slightly higher"
 	return ""
 
 

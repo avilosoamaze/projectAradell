@@ -1,0 +1,3 @@
+Version 1.2
+
+- Approaching an enemy shows its name with the level beside it, such as "Ash Rat LV 1". Ash Rats are level 1. The Ash Scavenger is level 2. Later enemies use the same label.

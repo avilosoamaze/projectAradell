@@ -430,6 +430,7 @@
     },
     "ash_scavenger": {
       "name": "Ash Scavenger",
+      "level": 2,
       "sprite": "ash_scavenger",
       "hp": 140,
       "mp": 0,
