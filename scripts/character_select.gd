@@ -266,8 +266,8 @@ func _close_confirm() -> void:
 func _try_delete() -> void:
 	if not _confirm.visible or _confirm_path == "":
 		return
-	if _confirm_edit.text != _confirm_name:
-		_confirm_note.text = "That name does not match. Nothing was deleted."
+	if not Game.delete_name_matches(_confirm_edit.text, _confirm_name):
+		_confirm_note.text = "That name does not match, including capitals. Nothing was deleted."
 		return
 	var path := _confirm_path
 	if Game.active_save_path == path:

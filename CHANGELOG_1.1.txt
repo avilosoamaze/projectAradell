@@ -11,6 +11,7 @@ Version 1.1
 - Profile Save and Exit writes the character and returns to the title without closing the panel flow for Save alone
 - The profile shows an XP bar beside level, HP, MP, and speed. Next level costs 100 times (level + 5) squared, and an on-level fight starts at 3 XP at level 1.
 - Each character's save stores XP, including user://saves and the legacy save. An old file with no XP field loads as 0 and does not keep another character's XP.
-- Character select shows at most four slots. Each slot shows name, class, level, and zone name, and draws a border on all four sides. Select enters the game. Delete asks for the character's full name and removes the save only when the typed name matches exactly.
+- Character select shows at most four slots. Each slot shows name, class, level, and zone name, and draws a border on all four sides. Select enters the game. Delete asks for the character's full name and removes the save only when the typed name matches exactly, including capitals.
+- A new character cannot reuse a name that is already saved. Capitals are part of the name, and creation says the name is already taken.
 - Escape on character select returns to the title. Escape on character creation returns to character select.
 - Each class has a free basic attack in the battle menu beside its spells: the Fire Mage's Cinder, the Witch's cat, the Illusionist's clone, and the Thief's knife. None of them cost MP.

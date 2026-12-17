@@ -3,6 +3,7 @@ extends Control
 var _picked := ""
 var _cards := {}
 var _leaving := false
+var _name_note: Label
 
 
 const UiThemeScript = preload("res://scripts/ui_theme.gd")
@@ -46,7 +47,16 @@ func _ready() -> void:
 	name_edit.text = "Wanderer"
 	name_edit.custom_minimum_size = Vector2(360, 40)
 	name_edit.max_length = 16
+	name_edit.text_changed.connect(func(_next: String) -> void:
+		if _name_note != null:
+			_name_note.text = ""
+	)
 	name_row.add_child(name_edit)
+
+	_name_note = Label.new()
+	_name_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_name_note.add_theme_color_override("font_color", Color("e07060"))
+	root.add_child(_name_note)
 
 	var row := HBoxContainer.new()
 	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -144,6 +154,9 @@ func _begin() -> void:
 	var hero_name := edit.text.strip_edges() if edit else "Wanderer"
 	if hero_name == "":
 		hero_name = "Wanderer"
+	if Game.hero_name_taken(hero_name):
+		_name_note.text = "That name is already taken."
+		return
 	Game.reset_run()
 	Game.hero_name = hero_name
 	Game.class_id = _picked

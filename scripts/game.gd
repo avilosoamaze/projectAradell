@@ -222,6 +222,19 @@ func has_save() -> bool:
 	return list_save_summaries().size() > 0
 
 
+## True only when a save already uses this exact name, capitals included.
+func hero_name_taken(candidate: String) -> bool:
+	for summary in list_save_summaries():
+		if str(summary.get("hero_name", "")) == candidate:
+			return true
+	return false
+
+
+## Delete proceeds only when the typed text matches the saved name, capitals included.
+func delete_name_matches(typed: String, saved_name: String) -> bool:
+	return typed == saved_name
+
+
 func delete_save_at(path: String) -> void:
 	if path == "" or not FileAccess.file_exists(path):
 		return
@@ -448,6 +461,14 @@ func test_save_roundtrip() -> String:
 		_restore_runtime(backup)
 		delete_save_at(test_path)
 		return "fields mismatched after load"
+	if not hero_name_taken("Tester") or hero_name_taken("tester"):
+		_restore_runtime(backup)
+		delete_save_at(test_path)
+		return "name uniqueness ignored capitals"
+	if not delete_name_matches("Tester", "Tester") or delete_name_matches("tester", "Tester"):
+		_restore_runtime(backup)
+		delete_save_at(test_path)
+		return "delete confirmation ignored capitals"
 	if absf(walk_regen - 12.5) > 0.001 or absf(hp_fraction - 0.25) > 0.001:
 		_restore_runtime(backup)
 		delete_save_at(test_path)
