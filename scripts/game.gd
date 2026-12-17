@@ -253,6 +253,7 @@ func save_game(position: Vector2, in_fight: bool, combat_state: Dictionary) -> b
 		"hero_name": hero_name,
 		"class_id": class_id,
 		"level": level,
+		"xp": xp,
 		"hp": hp,
 		"hp_max": hp_max,
 		"mp": mp,
@@ -297,6 +298,7 @@ func _parse_save_dictionary(data: Dictionary) -> bool:
 	hero_name = str(data.get("hero_name", "Wanderer"))
 	class_id = cid
 	level = maxi(int(data.get("level", 1)), 1)
+	xp = maxi(int(data.get("xp", 0)), 0)
 	hp = int(data.get("hp", -1))
 	hp_max = int(data.get("hp_max", -1))
 	mp = int(data.get("mp", -1))
@@ -391,6 +393,7 @@ func test_save_roundtrip() -> String:
 	class_id = "fire_mage"
 	hero_name = "Tester"
 	level = 1
+	xp = 17
 	hp = 44
 	hp_max = 90
 	mp = 12
@@ -410,7 +413,7 @@ func test_save_roundtrip() -> String:
 		_restore_runtime(backup)
 		delete_save_at(test_path)
 		return "could not read save"
-	if hero_name != "Tester" or class_id != "fire_mage" or hp != 44 or mp != 12:
+	if hero_name != "Tester" or class_id != "fire_mage" or hp != 44 or mp != 12 or xp != 17:
 		_restore_runtime(backup)
 		delete_save_at(test_path)
 		return "fields mismatched after load"
@@ -422,9 +425,66 @@ func test_save_roundtrip() -> String:
 		_restore_runtime(backup)
 		delete_save_at(test_path)
 		return "zone state mismatched"
+	xp = 90
+	if not load_save(test_path) or xp != 17:
+		_restore_runtime(backup)
+		delete_save_at(test_path)
+		return "switching characters kept the previous xp"
 	delete_save_at(test_path)
+	var legacy_problem := _check_legacy_and_missing_xp()
+	if legacy_problem != "":
+		_restore_runtime(backup)
+		return legacy_problem
 	_restore_runtime(backup)
 	return ""
+
+
+func _check_legacy_and_missing_xp() -> String:
+	var had_legacy := FileAccess.file_exists(LEGACY_SAVE_PATH)
+	var legacy_backup := FileAccess.get_file_as_string(LEGACY_SAVE_PATH) if had_legacy else ""
+	xp = 41
+	level = 3
+	hero_name = "Legacy"
+	class_id = "witch"
+	active_save_path = LEGACY_SAVE_PATH
+	if not save_game(Vector2(12, 34), false, {}):
+		_restore_legacy_file(had_legacy, legacy_backup)
+		return "could not write legacy save"
+	xp = 90
+	var legacy_ok := load_save(LEGACY_SAVE_PATH) and xp == 41
+	_restore_legacy_file(had_legacy, legacy_backup)
+	if not legacy_ok:
+		return "legacy save did not restore xp"
+	_ensure_saves_dir()
+	var old_path := "%s/xp_missing_test.json" % SAVES_DIR
+	var old_text := JSON.stringify({
+		"format": SAVE_FORMAT,
+		"hero_name": "Old",
+		"class_id": "fire_mage",
+		"level": 4,
+	})
+	var old_file := FileAccess.open(old_path, FileAccess.WRITE)
+	if old_file == null:
+		return "could not write old save"
+	old_file.store_string(old_text)
+	old_file.close()
+	xp = 80
+	if not load_save(old_path) or xp != 0 or level != 4:
+		delete_save_at(old_path)
+		return "missing xp leaked %d" % xp
+	delete_save_at(old_path)
+	return ""
+
+
+func _restore_legacy_file(had_legacy: bool, legacy_backup: String) -> void:
+	if not had_legacy:
+		delete_save_at(LEGACY_SAVE_PATH)
+		return
+	var file := FileAccess.open(LEGACY_SAVE_PATH, FileAccess.WRITE)
+	if file == null:
+		return
+	file.store_string(legacy_backup)
+	file.close()
 
 
 func _snapshot_runtime() -> Dictionary:
@@ -433,6 +493,7 @@ func _snapshot_runtime() -> Dictionary:
 		"class_id": class_id,
 		"inventory": inventory.duplicate(true),
 		"level": level,
+		"xp": xp,
 		"hp": hp,
 		"hp_max": hp_max,
 		"mp": mp,
@@ -451,6 +512,7 @@ func _restore_runtime(snap: Dictionary) -> void:
 	class_id = str(snap["class_id"])
 	inventory = (snap["inventory"] as Array).duplicate(true)
 	level = int(snap["level"])
+	xp = int(snap.get("xp", 0))
 	hp = int(snap["hp"])
 	hp_max = int(snap["hp_max"])
 	mp = int(snap["mp"])
