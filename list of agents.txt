@@ -1,0 +1,14 @@
+ProjectAradell agents
+
+Local prototype clone — Character select slots, Free basic attacks
+Animation — Ash Rat and Ash Scavenger redraw
+Title screen music — title theme
+Zones — first zone
+Save and character select — character select
+Player save data — player save data
+Battle menu — battle menu
+Battle theme — battle theme
+Kazuko — wasteland art
+Classes — four classes
+Librarian — project records
+Local repo saver — local saves to ProjectAradellRepo and the GitHub push
