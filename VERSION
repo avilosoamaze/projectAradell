@@ -1,0 +1,5 @@
+1.0
+
+Version 1.0 is the current testable build at commit a83031f.
+
+Each later sweeping change set bumps the version by 0.1 (1.1, 1.2, and so on).

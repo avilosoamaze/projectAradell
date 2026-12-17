@@ -1,0 +1,11 @@
+Version 1.0
+Commit a83031f
+
+- Andrew's ogg battle theme with a 1.4 second fade in and out
+- Killed Ash Rats disappear and the Ash Scavenger stays
+- Level shows next to health
+- Profile shows level, health, MP, and speed, and Escape closes it
+- Movement is the three-frame walk
+- The defeat line clears after 2.4 seconds
+- The spell list scrolls
+- Run leaves a fight, HP stays, and regen starts after one minute of walking
