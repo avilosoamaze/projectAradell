@@ -24,8 +24,16 @@ var banner: Label
 var summary: Label
 var fight_panel: PanelContainer
 var textures := {}
-const WALK_FRAMES := 3
+const WALK_COLUMNS := 4
+const WALK_ROWS := 8
 const WALK_SHEETS: Array[String] = ["fire_mage", "witch", "illusionist", "thief"]
+# Sheet rows, matching tools/build_animations.py: S SE E NE N NW W SW.
+const FACING_ROWS: Array[int] = [2, 1, 0, 7, 6, 5, 4, 3]
+const PARTY_CASTS: Array[String] = [
+	"fire", "wildfire", "conflagration", "kindle", "cinder", "hex", "dispel",
+	"polymorph", "glower", "unhex", "image", "double", "echo", "redirect",
+	"mug", "bomb",
+]
 var walk_clock := 0.0
 var map_texture: Texture2D
 
@@ -35,7 +43,9 @@ func _ready() -> void:
 	_build_hero()
 	_build_foe()
 	_build_ui()
-	if Game.demo:
+	if Game.anim_preview:
+		_anim_preview()
+	elif Game.demo:
 		_demo()
 
 
@@ -153,25 +163,41 @@ func _make_actor(id: String, sprite_id: String, pos: Vector2, actor_name: String
 	return node
 
 
+func _tex_path(path: String) -> Texture2D:
+	if textures.has(path):
+		return textures[path]
+	textures[path] = Game.load_texture(path)
+	return textures[path]
+
+
 func _tex(sprite_id: String) -> Texture2D:
-	if textures.has(sprite_id):
-		return textures[sprite_id]
-	var path := "res://art/sprites/%s.png" % sprite_id
-	textures[sprite_id] = Game.load_texture(path)
-	return textures[sprite_id]
+	return _tex_path("res://art/sprites/%s.png" % sprite_id)
 
 
 func _apply_sprite(body: Sprite2D, sprite_id: String) -> void:
-	body.texture = _tex(sprite_id)
-	body.hframes = WALK_FRAMES if WALK_SHEETS.has(sprite_id) else 1
-	body.frame = 0
+	var walk_path := "res://art/sprites/walk/%s.png" % sprite_id
+	if WALK_SHEETS.has(sprite_id) and FileAccess.file_exists(walk_path):
+		body.texture = _tex_path(walk_path)
+		body.hframes = WALK_COLUMNS
+		body.vframes = WALK_ROWS
+		if not body.has_meta("facing"):
+			body.set_meta("facing", 0)
+		body.frame_coords = Vector2i(0, int(body.get_meta("facing")))
+	else:
+		body.texture = _tex(sprite_id)
+		body.hframes = 1
+		body.vframes = 1
+		body.frame = 0
+	body.flip_h = false
+	body.offset = Vector2.ZERO
 	var size := _frame_size(body)
 	body.position = Vector2(-size.x * body.scale.x * 0.5, -size.y * body.scale.y)
 
 
 func _frame_size(body: Sprite2D) -> Vector2:
 	var cols := maxi(body.hframes, 1)
-	return Vector2(body.texture.get_width() / float(cols), body.texture.get_height())
+	var rows := maxi(body.vframes, 1)
+	return Vector2(body.texture.get_width() / float(cols), body.texture.get_height() / float(rows))
 
 
 func _build_ui() -> void:
@@ -234,11 +260,17 @@ func _process(delta: float) -> void:
 		_play(events)
 		_refresh_gauges()
 		_bob(false)
+		_tick_poses()
+		_tick_status()
 		return
 	_move(delta)
+	_tick_poses()
+	_tick_status()
 
 
 func _move(delta: float) -> void:
+	if preview_driving:
+		return
 	var x := 0.0
 	var y := 0.0
 	if Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_A) or Input.is_action_pressed("ui_left"):
@@ -256,17 +288,15 @@ func _move(delta: float) -> void:
 		player.position += step
 		player.position.x = clampf(player.position.x, 24, map_size.x - 24)
 		player.position.y = clampf(player.position.y, 48, map_size.y - 24)
-		var body: Sprite2D = player.get_node("Body")
-		if x < 0.0:
-			body.flip_h = true
-		elif x > 0.0:
-			body.flip_h = false
-		_step_walk(body, delta)
+		_step_walk(player.get_node("Body"), delta, Vector2(x, y))
 		Game.walk_outside_combat(delta, true)
 	else:
 		walk_clock = 0.0
 		var idle: Sprite2D = player.get_node("Body")
-		if idle.hframes > 1:
+		idle.flip_h = false
+		if idle.vframes >= WALK_ROWS and not _pose_active(idle):
+			idle.frame_coords = Vector2i(0, int(idle.get_meta("facing", 0)))
+		elif idle.hframes > 1 and idle.vframes <= 1:
 			idle.frame = 0
 	_bob(moving)
 	var nearest := _nearest_foe()
@@ -521,11 +551,8 @@ func _play(events: Array) -> void:
 		var kind := str(event.get("type", ""))
 		if kind == "log":
 			pass
-		elif kind == "damage" or kind == "form_damage":
-			_burst(str(event.get("element", "")) == "fire")
 		elif kind == "form":
 			_set_body(str(event["id"]), str(event["animal"]))
-			_puff(str(event["id"]))
 		elif kind == "unform":
 			if actors.has(str(event["id"])):
 				var sprite_id := str(state["combatants"][str(event["id"])]["sprite"])
@@ -543,6 +570,7 @@ func _play(events: Array) -> void:
 				fallen.modulate = Color(0.45, 0.45, 0.45)
 		elif kind == "victory" or kind == "defeat" or kind == "escape":
 			_end_fight(kind)
+		_present(event)
 	if in_fight or fight_panel.visible:
 		_refresh_log()
 		_refresh_gauges()
@@ -582,13 +610,51 @@ func _spawn_image(id: String, sprite_id: String) -> void:
 	node.get_node("Name").text = "Image"
 
 
-func _step_walk(body: Sprite2D, delta: float) -> void:
+func _facing_row(dir: Vector2) -> int:
+	if dir.length_squared() < 0.0001:
+		return 0
+	# 0 is east. Sectors are centered on the eight directions the zone allows.
+	var shifted := fposmod(dir.angle() + PI / 8.0, TAU)
+	var sector := mini(7, int(shifted / (TAU / 8.0)))
+	return FACING_ROWS[sector]
+
+
+func _pose_active(body: Sprite2D) -> bool:
+	return body.has_meta("pose_until") and Time.get_ticks_msec() < int(body.get_meta("pose_until"))
+
+
+func _step_walk(body: Sprite2D, delta: float, dir: Vector2 = Vector2.ZERO) -> void:
+	if body.vframes >= WALK_ROWS and body.hframes >= WALK_COLUMNS:
+		var row := _facing_row(dir)
+		body.set_meta("facing", row)
+		body.flip_h = false
+		if _pose_active(body):
+			return
+		walk_clock += delta
+		var sequence: Array[int] = [1, 0, 2, 0]
+		body.frame_coords = Vector2i(sequence[int(walk_clock * 8.0) % sequence.size()], row)
+		return
 	if body.hframes <= 1:
 		return
 	walk_clock += delta
-	# Stand, left step, stand, right step. Frame 0 is Kazuko's plate.
-	var sequence: Array[int] = [1, 0, 2, 0]
-	body.frame = sequence[int(walk_clock * 8.0) % sequence.size()]
+	var legacy: Array[int] = [1, 0, 2, 0]
+	body.frame = legacy[int(walk_clock * 8.0) % legacy.size()]
+
+
+func _tick_poses() -> void:
+	var now := Time.get_ticks_msec()
+	for id in actors.keys():
+		var node: Node2D = actors[id]
+		if node == null or not is_instance_valid(node):
+			continue
+		var body: Sprite2D = node.get_node_or_null("Body")
+		if body == null or body.hframes < WALK_COLUMNS or body.vframes < WALK_ROWS:
+			continue
+		if _pose_active(body):
+			body.frame_coords = Vector2i(3, int(body.get_meta("facing", 0)))
+		elif body.has_meta("pose_until"):
+			body.remove_meta("pose_until")
+			body.frame_coords = Vector2i(0, int(body.get_meta("facing", 0)))
 
 
 func _set_body(id: String, sprite_id: String) -> void:
@@ -600,33 +666,315 @@ func _set_body(id: String, sprite_id: String) -> void:
 	body.modulate = Color(0.62, 0.82, 1.0, 0.9) if id.begins_with("image_") else Color(1, 1, 1)
 
 
-func _burst(fire: bool) -> void:
-	if not fire or not is_instance_valid(foe):
-		return
-	var flame := Sprite2D.new()
-	flame.texture = _tex("flame")
-	flame.hframes = 4
-	flame.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	flame.position = player.position + Vector2(20, -70)
-	add_child(flame)
+func _actor_point(id: String) -> Vector2:
+	var node := _combat_node(id)
+	if node != null:
+		return node.position + Vector2(0, -48)
+	return player.position
+
+
+func _fx_texture(sheet: String) -> Texture2D:
+	return _tex_path("res://art/sprites/fx/%s.png" % sheet)
+
+
+func _set_fx_frame(value: float, sprite: Sprite2D) -> void:
+	if is_instance_valid(sprite):
+		sprite.frame = mini(sprite.hframes - 1, int(value))
+
+
+func _spawn_fx(sheet: String, pos: Vector2, life: float = 0.42) -> Sprite2D:
+	var sprite := Sprite2D.new()
+	sprite.texture = _fx_texture(sheet)
+	sprite.hframes = 4
+	sprite.frame = 0
+	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	sprite.position = pos
+	sprite.z_index = 20
+	if sheet == "glower":
+		sprite.scale = Vector2(2, 2)
+	add_child(sprite)
 	var tween := create_tween()
-	tween.tween_property(flame, "position", foe.position + Vector2(0, -40), 0.22)
-	tween.tween_callback(flame.queue_free)
+	tween.tween_method(_set_fx_frame.bind(sprite), 0.0, 3.99, life)
+	tween.tween_callback(sprite.queue_free)
+	return sprite
 
 
-func _puff(id: String) -> void:
+func _bolt(sheet: String, start: Vector2, end: Vector2) -> void:
+	var sprite := _spawn_fx(sheet, start, 0.4)
+	var tween := create_tween()
+	tween.tween_property(sprite, "position", end, 0.22)
+
+
+func _flash(id: String, color: Color) -> void:
 	var node := _combat_node(id)
 	if node == null:
 		return
-	var puff := Sprite2D.new()
-	puff.texture = _tex("puff")
-	puff.hframes = 4
-	puff.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	puff.position = node.position + Vector2(0, -40)
-	add_child(puff)
+	var body: Sprite2D = node.get_node_or_null("Body")
+	if body == null:
+		return
+	var base := body.modulate
 	var tween := create_tween()
-	tween.tween_interval(0.35)
-	tween.tween_callback(puff.queue_free)
+	tween.tween_property(body, "modulate", color, 0.06)
+	tween.tween_property(body, "modulate", base, 0.18)
+
+
+func _face_stand(id: String, toward: Vector2) -> void:
+	var node := _combat_node(id)
+	if node == null:
+		return
+	var body: Sprite2D = node.get_node("Body")
+	if body.vframes < WALK_ROWS:
+		return
+	var row := _facing_row(toward - node.position)
+	body.set_meta("facing", row)
+	body.frame_coords = Vector2i(0, row)
+
+
+func _strike_pose(id: String, toward: Vector2) -> void:
+	var node := _combat_node(id)
+	if node == null:
+		return
+	var body: Sprite2D = node.get_node("Body")
+	var dest := toward
+	if body.vframes >= WALK_ROWS:
+		var row := _facing_row(dest - node.position)
+		body.set_meta("facing", row)
+		body.set_meta("pose_until", Time.get_ticks_msec() + 380)
+		body.frame_coords = Vector2i(3, row)
+	var step: Vector2 = dest - node.position
+	if step.length_squared() < 1.0:
+		step = Vector2.RIGHT
+	var tween := create_tween()
+	tween.tween_property(body, "offset", step.normalized() * 14.0, 0.08)
+	tween.tween_property(body, "offset", Vector2.ZERO, 0.16)
+
+
+func _spell_of(event: Dictionary) -> String:
+	var label := str(event.get("label", ""))
+	if label == "Bomb":
+		return "bomb"
+	var ability := str(event.get("ability", ""))
+	if ability != "":
+		return ability
+	match label:
+		"Fire":
+			return "fire"
+		"Wildfire":
+			return "wildfire"
+		"Cinder":
+			return "cinder"
+		"Conflagration":
+			return "conflagration"
+		"Burn":
+			return "kindle"
+		"Bomb":
+			return "bomb"
+		"Strike":
+			return "strike"
+		"Mug":
+			return "mug"
+		"Ash Wave":
+			return "ash_wave"
+	if label.ends_with("nips"):
+		return "nip"
+	return ""
+
+
+func _caster_of(spell: String) -> String:
+	if PARTY_CASTS.has(spell):
+		return "hero"
+	return "scavenger"
+
+
+func _present(event: Dictionary) -> void:
+	var kind := str(event.get("type", ""))
+	if kind == "" or kind == "log" or kind == "ready":
+		return
+	var spell := _spell_of(event)
+	var target := str(event.get("id", ""))
+	if kind == "damage" or kind == "form_damage":
+		_present_hit(spell, target, str(event.get("element", "")))
+	elif kind == "charge":
+		_ensure_charge()
+		_flash("hero", Color(1.0, 0.72, 0.35))
+		_spawn_fx("conflagration", _actor_point("hero"))
+	elif kind == "burn":
+		_cast_on("kindle", "hero", target)
+	elif kind == "hex":
+		var which := "ash_hex" if spell == "ash_hex" else "hex"
+		var sprite := _cast_on(which, _caster_of(which), target)
+		var hex_kind := str(event.get("kind", ""))
+		if which == "hex" and sprite != null:
+			if hex_kind == "slow":
+				sprite.modulate = Color(0.62, 0.8, 1.0)
+			elif hex_kind == "blind":
+				sprite.modulate = Color(0.78, 0.78, 0.7)
+	elif kind == "dispel":
+		_cast_on("dispel", "hero", target)
+	elif kind == "form":
+		_flash("hero", Color(0.78, 0.62, 1.0))
+		_spawn_fx("polymorph", _actor_point(target))
+	elif kind == "glower":
+		var eyes := _cast_on("glower", "hero", target)
+		if eyes != null:
+			eyes.position += Vector2(0, -34)
+	elif kind == "unhex":
+		_cast_on("unhex", "hero", target)
+	elif kind == "image":
+		_afterimages(target if target != "" else "hero")
+		_flash(target if target != "" else "hero", Color(0.7, 0.88, 1.0))
+		_spawn_fx("image", _actor_point(target if target != "" else "hero"))
+	elif kind == "spawn":
+		var which := "echo" if spell == "echo" else "double"
+		_spawn_fx(which, _actor_point(str(event.get("owner", "hero"))))
+		_fade_in(target)
+	elif kind == "redirect":
+		_bolt("redirect", _actor_point(target), _actor_point(str(event.get("owner", "hero"))))
+		_flash(str(event.get("owner", "hero")), Color(0.7, 0.9, 1.0))
+	elif kind == "fizzle":
+		_drop_charge()
+		_spawn_fx("fizzle", _actor_point(target if target != "" else "hero"))
+	elif kind == "miss":
+		_spawn_fx("fizzle", _actor_point(target))
+
+
+func _present_hit(spell: String, target: String, element: String) -> void:
+	var caster := _caster_of(spell)
+	if spell == "fire" or spell == "wildfire" or spell == "cinder" or spell == "bomb":
+		_flash(caster, Color(1.0, 0.78, 0.4))
+		_face_stand(caster, _actor_point(target))
+		_bolt(spell, _actor_point(caster) + Vector2(8, -10), _actor_point(target))
+	elif spell == "conflagration":
+		_spawn_fx("conflagration", _actor_point(target), 0.55)
+	elif spell == "kindle":
+		_spawn_fx("kindle", _actor_point(target) + Vector2(12, 6), 0.32)
+	elif spell == "strike" or spell == "mug" or spell == "nip" or spell == "ash_wave" or spell == "bite":
+		_strike_pose(caster, _actor_point(target))
+		var slash := _spawn_fx("slash", _actor_point(caster), 0.34)
+		if spell == "ash_wave":
+			slash.scale = Vector2(1.6, 1.2)
+		var tween := create_tween()
+		tween.tween_property(slash, "position", _actor_point(target), 0.16)
+	elif element == "fire":
+		_bolt("fire", _actor_point(caster), _actor_point(target))
+
+
+func _cast_on(spell: String, caster: String, target: String) -> Sprite2D:
+	_flash(caster, Color(0.85, 0.75, 1.0))
+	_face_stand(caster, _actor_point(target))
+	return _spawn_fx(spell, _actor_point(target))
+
+
+func _afterimages(id: String) -> void:
+	var node := _combat_node(id)
+	if node == null:
+		return
+	var body: Sprite2D = node.get_node("Body")
+	for i in 3:
+		var ghost := Sprite2D.new()
+		ghost.texture = body.texture
+		ghost.hframes = body.hframes
+		ghost.vframes = body.vframes
+		ghost.frame = body.frame
+		ghost.centered = false
+		ghost.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		ghost.modulate = Color(0.65, 0.86, 1.0, 0.5)
+		ghost.z_index = 6
+		ghost.position = node.position + body.position + Vector2(-18.0 + float(i) * 14.0, 0)
+		add_child(ghost)
+		var tween := create_tween()
+		tween.tween_property(ghost, "modulate:a", 0.0, 0.42)
+		tween.parallel().tween_property(ghost, "position:x", ghost.position.x + float(i - 1) * 10.0, 0.42)
+		tween.tween_callback(ghost.queue_free)
+
+
+func _fade_in(id: String) -> void:
+	var node := _combat_node(id)
+	if node == null:
+		return
+	var color: Color = node.modulate
+	color.a = 0.0
+	node.modulate = color
+	var tween := create_tween()
+	tween.tween_property(node, "modulate:a", 0.9, 0.28)
+
+
+func _ensure_charge() -> void:
+	if not actors.has("hero"):
+		return
+	var node: Node2D = actors["hero"]
+	if node.get_node_or_null("Charge") != null:
+		return
+	var root := Node2D.new()
+	root.name = "Charge"
+	root.position = Vector2(0, -56)
+	node.add_child(root)
+	for i in 4:
+		var mote := Sprite2D.new()
+		mote.texture = _fx_texture("ember")
+		mote.hframes = 4
+		mote.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		mote.position = Vector2(22, 0).rotated(float(i) * TAU / 4.0)
+		root.add_child(mote)
+
+
+func _drop_charge() -> void:
+	if not actors.has("hero"):
+		return
+	var root: Node = actors["hero"].get_node_or_null("Charge")
+	if root != null:
+		root.queue_free()
+
+
+func _tick_status() -> void:
+	_tick_charge()
+	_tick_kindle()
+
+
+func _tick_charge() -> void:
+	if not actors.has("hero") or not is_instance_valid(actors["hero"]):
+		return
+	var pending := false
+	if in_fight and state.has("combatants") and state["combatants"].has("hero"):
+		pending = state["combatants"]["hero"].get("pending") is Dictionary
+	var root: Node = actors["hero"].get_node_or_null("Charge")
+	if root != null and not pending:
+		root.queue_free()
+		return
+	if pending and root == null:
+		_ensure_charge()
+		root = actors["hero"].get_node_or_null("Charge")
+	if root != null:
+		root.rotation = float(Time.get_ticks_msec()) / 260.0
+		for child in root.get_children():
+			if child is Sprite2D:
+				(child as Sprite2D).frame = int(Time.get_ticks_msec() / 90) % 4
+
+
+func _tick_kindle() -> void:
+	if not in_fight:
+		return
+	for id in actors.keys():
+		var node: Node2D = actors[id]
+		if node == null or not is_instance_valid(node):
+			continue
+		var burning := false
+		if state.has("combatants") and state["combatants"].has(id):
+			burning = state["combatants"][id].get("burn") is Dictionary
+		var ember := node.get_node_or_null("Kindle")
+		if burning and ember == null:
+			var mote := Sprite2D.new()
+			mote.name = "Kindle"
+			mote.texture = _fx_texture("kindle")
+			mote.hframes = 4
+			mote.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			mote.position = Vector2(16, -36)
+			mote.z_index = 4
+			node.add_child(mote)
+		elif burning and ember is Sprite2D:
+			(ember as Sprite2D).frame = int(Time.get_ticks_msec() / 90) % 4
+		elif not burning and ember != null:
+			ember.queue_free()
 
 
 func _refresh_log() -> void:
@@ -687,6 +1035,67 @@ func _paint_menu() -> void:
 		menu_box.add_child(button)
 	if menu_index < menu.size():
 		summary.text = str(menu[menu_index]["summary"])
+
+
+func _anim_preview() -> void:
+	preview_driving = true
+	Game.shot_dir = "/tmp/aradell-anim"
+	await get_tree().create_timer(0.3).timeout
+	var dirs: Array[Vector2] = [
+		Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(1, -1),
+		Vector2(0, -1), Vector2(-1, -1), Vector2(-1, 0), Vector2(-1, 1),
+	]
+	for class_id in WALK_SHEETS:
+		Game.class_id = class_id
+		_set_body("hero", str(Game.class_def()["sprite"]))
+		var body: Sprite2D = player.get_node("Body")
+		for dir in dirs:
+			for _step in 4:
+				player.position += dir.normalized() * 10.0
+				_step_walk(body, 0.14, dir)
+				await get_tree().process_frame
+			await Game.shot("walk_%s_%d" % [class_id, _facing_row(dir)])
+	player.position = foe.position + Vector2(-120, 0)
+	var spells: Array[String] = [
+		"fire", "wildfire", "conflagration", "kindle", "cinder", "hex", "ash_hex",
+		"dispel", "polymorph", "glower", "unhex", "image", "double", "echo", "redirect",
+	]
+	for spell in spells:
+		_face_stand("hero", foe.position)
+		if spell == "fire" or spell == "wildfire" or spell == "cinder":
+			_bolt(spell, _actor_point("hero"), _actor_point("scavenger"))
+		elif spell == "image":
+			_afterimages("hero")
+			_spawn_fx("image", _actor_point("hero"))
+		elif spell == "redirect":
+			_bolt("redirect", _actor_point("scavenger"), _actor_point("hero"))
+		else:
+			var fx := _spawn_fx(spell, _actor_point("scavenger"))
+			if spell == "glower":
+				fx.position += Vector2(0, -34)
+		await get_tree().create_timer(0.16).timeout
+		await Game.shot("spell_%s" % spell)
+		await get_tree().create_timer(0.3).timeout
+	_strike_pose("hero", foe.position)
+	var slash := _spawn_fx("slash", _actor_point("hero"), 0.4)
+	var swing := create_tween()
+	swing.tween_property(slash, "position", _actor_point("scavenger"), 0.16)
+	await get_tree().create_timer(0.12).timeout
+	await Game.shot("attack")
+	Game.class_id = "fire_mage"
+	_set_body("hero", "fire_mage")
+	start_fight()
+	state["waiting_on"] = "hero"
+	state["combatants"]["hero"]["ready"] = true
+	state["combatants"]["hero"]["gauge"] = 100.0
+	var result: Dictionary = rules.act(state, "hero", "cinder", ["scavenger"], {})
+	_play(result.get("events", []))
+	await get_tree().create_timer(0.14).timeout
+	await Game.shot("cinder_cast")
+	get_tree().quit()
+
+
+var preview_driving := false
 
 
 func _demo() -> void:

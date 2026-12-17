@@ -36,7 +36,7 @@ Esc in the zone still returns to the title and leaves the hot reload preview. La
 
 ## Controls
 
-- Move: arrow keys or WASD. Each class has a short walk cycle. The standing frame is the class plate.
+- Move: arrow keys or WASD, including the four diagonals. Each of those eight directions has its own walk cycle. Facing south, the standing frame is still the class plate.
 - Fight, confirm: Z, Enter, or Space
 - Move the command cursor: up and down
 - Back out of a target list: X or Esc
@@ -56,6 +56,8 @@ Make a new character for each one. One scavenger is enough to try the kit.
 - **Thief.** Steal, Mug, Use, Escape. The scavenger carries bombs, potions, ether, and smoke. Use spends the item you took.
 
 Wait spends the gauge and does nothing, so a silenced witch is not stuck.
+
+Casts play on the map. Fire, Wildfire, Conflagration, Kindle, and Cinder each have a flame. Hex, Ash Hex, Dispel, Polymorph, Glower, Unhex, Image, Double, Echo, and Redirect each have their own effect. Mug, Strike, Bite, Nip, and Ash Wave play one slash. A Kindle ember stays on the target while Burn is up, and Conflagration keeps a ring on the caster until it lands or fizzles.
 
 Class numbers live in `data/rules.json`. `scripts/sim/rules.gd` resolves a fight from an ability id and target ids. It does not take damage, an animal name, or an item id from the client. There is no zone server in this slice.
 

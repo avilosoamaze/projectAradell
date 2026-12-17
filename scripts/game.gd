@@ -6,6 +6,7 @@ var class_id := ""
 var inventory: Array = []
 var demo := false
 var hot_reload_preview := false
+var anim_preview := false
 var shot_dir := "/tmp/aradell-shots"
 ## -1 until a class is chosen. Combat writes the real value; escape does not heal it.
 var hp := -1
@@ -21,6 +22,7 @@ func _ready() -> void:
 	rules_data = JSON.parse_string(FileAccess.get_file_as_string("res://data/rules.json"))
 	var args := OS.get_cmdline_user_args()
 	demo = args.has("--demo")
+	anim_preview = args.has("--anim-preview")
 	var class_flag := args.find("--class")
 	if class_flag >= 0 and class_flag + 1 < args.size():
 		class_id = str(args[class_flag + 1])

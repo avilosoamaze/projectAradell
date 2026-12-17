@@ -378,6 +378,7 @@ func _resolve_ability(state: Dictionary, actor_id: String, ability_id: String, t
 			events.append({"type": "charge", "id": actor_id})
 		"burn":
 			if targets.is_empty():
+				_tag_ability(events, ability_id)
 				return events
 			var target: Dictionary = state["combatants"][str(targets[0])]
 			target["burn"] = {"ticks": amount("kindle_ticks"), "amount": amount("kindle_tick"), "source": actor_id}
@@ -447,7 +448,14 @@ func _resolve_ability(state: Dictionary, actor_id: String, ability_id: String, t
 			_log(state, events, "%s waits." % str(actor["name"]))
 		_:
 			_log(state, events, "Nothing happens.")
+	_tag_ability(events, ability_id)
 	return events
+
+
+func _tag_ability(events: Array, ability_id: String) -> void:
+	for event in events:
+		if event is Dictionary and not (event as Dictionary).has("ability"):
+			(event as Dictionary)["ability"] = ability_id
 
 
 func _expand_targets(state: Dictionary, ability: Dictionary, targets: Array) -> Array:
