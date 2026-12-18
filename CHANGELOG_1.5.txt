@@ -8,7 +8,8 @@ Version 1.5
 - Thief right and left: art/sprites/walk/thief.png east row and west row, from v15-walks/20.png and 21.png.
 - Sorceress right and left: art/sprites/walk/sorceress.png east row and west row, from v15-walks/15.png and 35.png. Those rows were empty. The strike cell is a copy of the stand.
 - Voidling left: art/sprites/walk/voidling.png west row, from v15-walks/01.png. No Voidling right sheet was in the paste, so the east row stays empty.
-- Straight left and right for those classes use the new rows. Witch was not given a new left or right sheet.
+- Straight left and right for those classes use the new rows.
+- Witch right and left: art/sprites/walk/witch.png east row and west row, from v15-walks/witch-right.png and witch-left.png. Those are the same files as witch-04.png and witch-01.png. Both sources were solid white, and the backdrop was removed. The existing strike cell was kept. Witch straight left and right now use those rows.
 - Files that were the same picture as a sheet already in use were skipped. That includes the older front, rear, and diagonal copies, the six Voidling jpegs (04.jpg through 09.jpg, repeated as 55.jpg through 60.jpg), and Witch southwest 79.png.
 - The newer diagonal redraws are now on the direction sheets. Each source was solid white, and the backdrop was removed. The existing strike cell on those rows was kept.
 - Illusionist southeast, northeast, northwest, and southwest: art/sprites/walk/illusionist.png, from v15-walks/39.png, 47.png, 42.png, and 40.png.
@@ -20,6 +21,6 @@ Version 1.5
 - Witch northeast: v15-walks/witch-02.png, row 3.
 - Witch northwest: v15-walks/witch-03.png, row 5.
 - Witch southeast: v15-walks/witch-05.png, row 1.
-- The same Witch paste also has left (witch-01.png), right (witch-04.png), and southwest (witch-06.png). Those three were not copied. Southwest stays the row already on the sheet. Left and right were not added.
+- Witch southwest witch-06.png was not copied. Southwest stays the row already on the sheet.
 - Voidling's four diagonal files are 04.jpg (southeast), 08.jpg (northeast), 09.jpg (northwest), and 05.jpg (southwest), repeated as 59.jpg, 56.jpg, 60.jpg, and 58.jpg. They are the same pictures already on the Voidling walk sheet, so those rows were not replaced.
-- Those four diagonal facings now show the walk-sheet rows for Illusionist, Fire Mage, Thief, Sorceress, and Witch. Straight up, left, and right are unchanged. Voidling diagonal movement is unchanged.
+- Those four diagonal facings now show the walk-sheet rows for Illusionist, Fire Mage, Thief, Sorceress, and Witch. Straight up is unchanged. Voidling diagonal movement is unchanged.

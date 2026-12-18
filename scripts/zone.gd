@@ -397,8 +397,8 @@ func _apply_diag_rows(body: Sprite2D, dir: Vector2) -> bool:
 
 # Straight left and right for the classes that received a version 1.5 side
 # sheet. East is row 2, west is row 6.
-const SIDE_RIGHT: Array[String] = ["fire_mage", "illusionist", "thief", "sorceress"]
-const SIDE_LEFT: Array[String] = ["fire_mage", "illusionist", "thief", "sorceress", "voidling"]
+const SIDE_RIGHT: Array[String] = ["fire_mage", "illusionist", "thief", "sorceress", "witch"]
+const SIDE_LEFT: Array[String] = ["fire_mage", "illusionist", "thief", "sorceress", "voidling", "witch"]
 
 
 func _apply_side_rows(body: Sprite2D, dir: Vector2) -> bool:
