@@ -1,4 +1,9 @@
 Version 1.4
 
-- Branch version-1.4 was opened from version 1.3 commit b9c4807634a46710352093c1c50c32ab184cf162.
-- Front and diagonal walk sheets are not in yet.
+- Branch version-1.4 was opened from version 1.3 commit b9c4807634a46710352093c1c50c32ab184cf162. The rear walk sheets from that commit stay on this branch: art/sprites/rear/fire_mage.png, art/sprites/rear/illusionist.png, art/sprites/rear/witch.png, and art/sprites/rear/thief.png.
+- Sorceress is now in the combat rules, taken from commit cb0abd8031b24dd3ce121c981b9b165f9172f988. Spark is the free basic attack. Bolt and Surge are placeholder spells and cost MP. Glint is a placeholder attack, costs no MP, and is not the basic attack. She is not on the character create screen.
+- Voidling is now in the combat rules, commit 0d99e128e828fc47538190a51ecc4cf797dcdc8a. Wisp is the free basic attack. Hollow and Maw are placeholder spells and cost MP. Nick is a placeholder attack, costs no MP, and is not the basic attack. No Voidling walk sheet was reported, so none is on this branch. The Voidling is not on the character create screen.
+- Fire Mage, Illusionist, Witch, and Thief front sprites, from cursor/v14-class-walks-a245: art/sprites/fire_mage.png, art/sprites/illusionist.png, art/sprites/witch.png, and art/sprites/thief.png.
+- Fire Mage, Illusionist, Witch, and Thief direction sheets, from that same branch: art/sprites/walk/fire_mage.png, art/sprites/walk/illusionist.png, art/sprites/walk/witch.png, and art/sprites/walk/thief.png. The rows those commits replace are the rear (north) and the four diagonals (northeast, northwest, southeast, southwest). The south, east, and west rows on those sheets were not replaced.
+- Sorceress front sprite and direction sheet, from cursor/sorceress-walks-a245: art/sprites/sorceress.png and art/sprites/walk/sorceress.png. The direction sheet has the rear and the four diagonals. The south, east, and west rows are empty. scripts/zone.gd adds sorceress to the walk-sheet list.
+- No landed sheet records a backdrop removal. The Fire Mage, Illusionist, Witch, and Thief sheets already had transparent corners before this commit, and the new Sorceress sheets have transparent corners too.

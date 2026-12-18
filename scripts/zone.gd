@@ -39,7 +39,7 @@ var fight_panel: PanelContainer
 var textures := {}
 const WALK_COLUMNS := 4
 const WALK_ROWS := 8
-const WALK_SHEETS: Array[String] = ["fire_mage", "witch", "illusionist", "thief"]
+const WALK_SHEETS: Array[String] = ["fire_mage", "witch", "illusionist", "thief", "sorceress"]
 # Sheet rows, matching tools/build_animations.py: S SE E NE N NW W SW.
 const FACING_ROWS: Array[int] = [2, 1, 0, 7, 6, 5, 4, 3]
 const PARTY_CASTS: Array[String] = [
