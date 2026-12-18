@@ -358,7 +358,7 @@ func _apply_rear_rows(body: Sprite2D, dir: Vector2) -> bool:
 
 # Southeast, northeast, northwest, and southwest for the classes whose
 # version 1.5 paste had a new sheet. Rows are 1, 3, 5, and 7.
-const DIAGONAL_CLASSES: Array[String] = ["fire_mage", "illusionist", "thief", "sorceress"]
+const DIAGONAL_CLASSES: Array[String] = ["fire_mage", "illusionist", "thief", "sorceress", "witch"]
 
 
 func _apply_diag_rows(body: Sprite2D, dir: Vector2) -> bool:
