@@ -1,0 +1,16 @@
+Version 1.3
+
+New
+
+- Rear walk sheets, commit b9c4807634a46710352093c1c50c32ab184cf162: art/sprites/rear/fire_mage.png, art/sprites/rear/illusionist.png, art/sprites/rear/witch.png, and art/sprites/rear/thief.png.
+- The pause menu and the profile have one way back to the title: "Save and exit to title screen". That button calls write_save(), then loads the title scene. The old separate "Back to Title" path, which left without saving, is gone.
+- Quitting writes the save. Closing the window sends NOTIFICATION_WM_CLOSE_REQUEST, which calls Game._save_on_exit() and then quits. Game also connects SceneTree.about_to_quit to _save_on_exit, so any other quit takes that same path. _save_on_exit calls write_save() on the current scene when that scene has it. Escape in the wasteland still opens or closes the pause menu and does not itself write the save.
+
+Carried in from sealed version 1.2 at 8fa14ae46ebbf199e20a32b7751e1b94fa88d86e. These were checked during 1.3 and are not new 1.3 commits.
+
+- Enemy level labels, such as "Ash Rat LV 1".
+- Class back views that were already present before the new rear sheets.
+- Title screen music.
+- Wasteland zone music.
+- Escape pause menu.
+- Character select slots.
