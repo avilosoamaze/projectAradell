@@ -54,6 +54,7 @@ func _ready() -> void:
 	if class_flag >= 0 and class_flag + 1 < args.size():
 		class_id = str(args[class_flag + 1])
 		hero_name = "DJCB"
+	call_deferred("_hook_autosave_on_quit")
 
 
 func class_def() -> Dictionary:
@@ -680,6 +681,14 @@ func _save_settings() -> void:
 	if file == null:
 		return
 	file.store_string(JSON.stringify({"music_volume": music_volume}))
+
+
+func _hook_autosave_on_quit() -> void:
+	var tree := get_tree()
+	if tree == null:
+		return
+	if not tree.about_to_quit.is_connected(_save_on_exit):
+		tree.about_to_quit.connect(_save_on_exit)
 
 
 func _notification(what: int) -> void:

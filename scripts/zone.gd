@@ -31,8 +31,8 @@ var pause_page_main: VBoxContainer
 var pause_page_settings: VBoxContainer
 var pause_page_graphics: VBoxContainer
 var pause_page_sound: VBoxContainer
-var pause_page_confirm_title: VBoxContainer
 var pause_subpage := "main"
+const SAVE_EXIT_TITLE_LABEL := "Save and exit to title screen"
 var music_volume_slider: HSlider
 var banner_token := 0
 var fight_panel: PanelContainer
@@ -143,8 +143,16 @@ func write_save() -> bool:
 	return Game.save_game(player.position, in_fight, state)
 
 
-func _persist_and_leave_title() -> void:
-	write_save()
+func _save_and_exit_to_title() -> void:
+	if not write_save():
+		push_error("Save failed before exit to title.")
+		if profile_panel != null and profile_panel.visible:
+			profile_label.text = _profile_text() + "\n\nSave failed."
+		return
+	if pause_panel != null and pause_panel.visible:
+		_close_pause_menu()
+	if profile_panel != null and profile_panel.visible:
+		_close_profile()
 	get_tree().change_scene_to_file("res://scenes/title.tscn")
 
 
@@ -371,9 +379,9 @@ func _build_ui() -> void:
 	save_profile.pressed.connect(_save_from_profile)
 	save_row.add_child(save_profile)
 	var save_exit := Button.new()
-	save_exit.text = "Save and Exit"
+	save_exit.text = SAVE_EXIT_TITLE_LABEL
 	save_exit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	save_exit.pressed.connect(_save_and_exit_from_profile)
+	save_exit.pressed.connect(_save_and_exit_to_title)
 	save_row.add_child(save_exit)
 	var close_profile := Button.new()
 	close_profile.text = "Close"
@@ -879,8 +887,7 @@ func _build_pause_menu(root: Control) -> void:
 	_pause_add_menu_button(pause_page_main, "Settings", _pause_open_settings)
 	_pause_add_menu_button(pause_page_main, "Graphics options", _pause_open_graphics)
 	_pause_add_menu_button(pause_page_main, "Sound options", _pause_open_sound)
-	_pause_add_menu_button(pause_page_main, "Save and Exit", _pause_save_and_exit)
-	_pause_add_menu_button(pause_page_main, "Back to Title", _pause_confirm_back_to_title)
+	_pause_add_menu_button(pause_page_main, SAVE_EXIT_TITLE_LABEL, _save_and_exit_to_title)
 	_pause_add_menu_button(pause_page_main, "Resume", _close_pause_menu)
 
 	pause_page_settings = _pause_page_shell()
@@ -930,19 +937,6 @@ func _build_pause_menu(root: Control) -> void:
 	pause_page_sound.add_child(mute_music)
 	_pause_add_menu_button(pause_page_sound, "Back", _pause_show_main)
 
-	pause_page_confirm_title = _pause_page_shell()
-	pause_panel.add_child(pause_page_confirm_title)
-	pause_page_confirm_title.visible = false
-	_pause_add_heading(pause_page_confirm_title, "Back to Title")
-	var confirm_note := Label.new()
-	confirm_note.text = "Leave for the title screen without saving?"
-	confirm_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	confirm_note.custom_minimum_size = Vector2(440, 48)
-	pause_page_confirm_title.add_child(confirm_note)
-	_pause_add_menu_button(pause_page_confirm_title, "Yes, leave without saving", _pause_leave_title_unsaved)
-	_pause_add_menu_button(pause_page_confirm_title, "No", _pause_show_main)
-
-
 func _pause_page_shell() -> VBoxContainer:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 12)
@@ -966,7 +960,7 @@ func _pause_add_menu_button(box: VBoxContainer, text: String, callback: Callable
 
 
 func _pause_show_page(page: VBoxContainer, subpage: String) -> void:
-	for node in [pause_page_main, pause_page_settings, pause_page_graphics, pause_page_sound, pause_page_confirm_title]:
+	for node in [pause_page_main, pause_page_settings, pause_page_graphics, pause_page_sound]:
 		if node != null:
 			node.visible = node == page
 	pause_subpage = subpage
@@ -1011,23 +1005,6 @@ func _pause_open_sound() -> void:
 	_pause_show_page(pause_page_sound, "sound")
 
 
-func _pause_confirm_back_to_title() -> void:
-	_pause_show_page(pause_page_confirm_title, "confirm_title")
-
-
-func _pause_save_and_exit() -> void:
-	if not write_save():
-		push_error("Save failed before exit.")
-		return
-	_close_pause_menu()
-	get_tree().change_scene_to_file("res://scenes/title.tscn")
-
-
-func _pause_leave_title_unsaved() -> void:
-	_close_pause_menu()
-	get_tree().change_scene_to_file("res://scenes/title.tscn")
-
-
 func _on_music_volume_changed(value: float) -> void:
 	Game.set_music_volume(int(value))
 
@@ -1042,14 +1019,6 @@ func _save_from_profile() -> void:
 	var ok := write_save()
 	var base := _profile_text()
 	profile_label.text = base + ("\n\nSaved." if ok else "\n\nSave failed.")
-
-
-func _save_and_exit_from_profile() -> void:
-	if not write_save():
-		var base := _profile_text()
-		profile_label.text = base + "\n\nSave failed."
-		return
-	get_tree().change_scene_to_file("res://scenes/title.tscn")
 
 
 func _profile_text() -> String:
