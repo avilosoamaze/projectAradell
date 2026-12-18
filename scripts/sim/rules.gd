@@ -963,6 +963,7 @@ func _test_basic_attacks() -> String:
 		"witch": "cat",
 		"illusionist": "clone",
 		"thief": "knife",
+		"sorceress": "spark",
 	}
 	for class_id in expected.keys():
 		var cls: Dictionary = data["classes"][class_id]
@@ -1337,7 +1338,7 @@ func _test_steal() -> String:
 
 
 func _test_each_class() -> String:
-	for class_id in ["fire_mage", "witch", "illusionist", "thief"]:
+	for class_id in ["fire_mage", "witch", "illusionist", "thief", "sorceress"]:
 		var state := new_encounter("DJCB", class_id, [], 30)
 		var cls: Dictionary = data["classes"][class_id]
 		for ability_id in cls["abilities"]:

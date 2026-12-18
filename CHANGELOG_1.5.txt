@@ -1,0 +1,5 @@
+Version 1.5
+
+- Sorceress is a fifth class in the combat rules. She has a free basic attack, Spark, and placeholder spells and attacks: Bolt, Surge, and Glint. Bolt and Surge cost MP. Glint does not, and it is not the basic attack.
+- Fire Mage, Witch, Illusionist, and Thief are unchanged.
+- No Sorceress sprite yet. She is not on the character create screen until David links a Canva file, so a missing portrait cannot open.

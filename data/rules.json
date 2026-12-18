@@ -29,7 +29,10 @@
       "form_fills": 3,
       "image_charges": 3,
       "decoy_max": 2,
-      "decoy_hp_divisor": 4
+      "decoy_hp_divisor": 4,
+      "bolt": 16,
+      "surge": 10,
+      "glint": 4
     }
   },
   "animals": ["toad", "sheep", "chicken", "rat", "crab"],
@@ -112,6 +115,18 @@
       "summary": "Acts about twice as often, steals an item, and uses it. Fleet is the battle gauge, not the walk.",
       "basic_attack": "knife",
       "abilities": ["knife", "steal", "mug", "use", "escape"]
+    },
+    "sorceress": {
+      "name": "Sorceress",
+      "role": "Arcane",
+      "sprite": "sorceress",
+      "hp": 88,
+      "mp": 46,
+      "speed": 8,
+      "map_speed": 180,
+      "summary": "A fifth caster. Spark is her free basic attack. Bolt, Surge, and Glint are placeholders until David names the real kit. No sprite until a Canva file is linked.",
+      "basic_attack": "spark",
+      "abilities": ["spark", "bolt", "surge", "glint"]
     }
   },
   "abilities": {
@@ -209,6 +224,51 @@
       "element": "",
       "area": false,
       "summary": "A knife attack against one enemy. No MP. The Thief's free basic attack."
+    },
+    "spark": {
+      "name": "Spark",
+      "mp": 0,
+      "spell": false,
+      "basic": true,
+      "target": "one_enemy",
+      "resolve": "damage",
+      "amount": "cinder",
+      "element": "",
+      "area": false,
+      "summary": "The Sorceress's free basic attack. A spark hits one enemy. No MP. Placeholder."
+    },
+    "bolt": {
+      "name": "Bolt",
+      "mp": 8,
+      "spell": true,
+      "target": "one_enemy",
+      "resolve": "damage",
+      "amount": "bolt",
+      "element": "",
+      "area": false,
+      "summary": "Placeholder spell. One enemy. Costs MP."
+    },
+    "surge": {
+      "name": "Surge",
+      "mp": 12,
+      "spell": true,
+      "target": "pack",
+      "resolve": "damage",
+      "amount": "surge",
+      "element": "",
+      "area": true,
+      "summary": "Placeholder spell. The selected enemy's pack. With no packs, every enemy."
+    },
+    "glint": {
+      "name": "Glint",
+      "mp": 0,
+      "spell": false,
+      "target": "one_enemy",
+      "resolve": "damage",
+      "amount": "glint",
+      "element": "",
+      "area": false,
+      "summary": "Placeholder attack. One enemy. No MP. Not her basic attack."
     },
     "hex": {
       "name": "Hex",
