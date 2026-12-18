@@ -1,0 +1,12 @@
+Version 1.5
+1.4 and walking animations
+
+- This version starts from version 1.4 commit 64c282d0de73f1d438e461fc39fe68d3d03143e2. That history still has the Sorceress and Voidling rear rows, the Voidling white-spot cleanup (79dd51e), and Escape on New Game returning to the title screen.
+- Left and right walks are now on the direction sheets. Every one of those sources was solid white, and the backdrop was removed. The Illusionist cape, the Fire Mage flame, and the Voidling purple armor stayed.
+- Illusionist right and left: art/sprites/walk/illusionist.png east row and west row, from v15-walks/46.png and 44.png.
+- Fire Mage right and left: art/sprites/walk/fire_mage.png east row and west row, from v15-walks/36.png and 27.png.
+- Thief right and left: art/sprites/walk/thief.png east row and west row, from v15-walks/20.png and 21.png.
+- Sorceress right and left: art/sprites/walk/sorceress.png east row and west row, from v15-walks/15.png and 35.png. Those rows were empty. The strike cell is a copy of the stand.
+- Voidling left: art/sprites/walk/voidling.png west row, from v15-walks/01.png. No Voidling right sheet was in the paste, so the east row stays empty.
+- Straight left and right for those classes use the new rows. Up, the back diagonals, and the down directions are unchanged. Witch was not given a new left or right sheet.
+- Fronts, rears, and the four diagonals already on version 1.4 were left in place. Files in v15-walks that matched those sheets were skipped, including the six Voidling jpegs and the Witch southwest sheet. Newer diagonal redraws were not copied, because those rows are already on version 1.4.

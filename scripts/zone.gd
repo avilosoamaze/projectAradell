@@ -340,6 +340,7 @@ func _apply_rear_rows(body: Sprite2D, dir: Vector2) -> bool:
 			body.frame = 0
 		body.flip_h = false
 		body.set_meta("rear_row", row)
+		body.set_meta("side_row", -1)
 		body.set_meta("facing", row)
 		body.set_meta("showing_back", false)
 		return true
@@ -350,6 +351,43 @@ func _apply_rear_rows(body: Sprite2D, dir: Vector2) -> bool:
 		body.frame = 0
 		body.flip_h = false
 		body.set_meta("rear_row", -1)
+		body.set_meta("showing_back", false)
+	return false
+
+
+# Straight left and right for the classes that received a version 1.5 side
+# sheet. East is row 2, west is row 6. Down diagonals stay on the front sheet.
+const SIDE_RIGHT: Array[String] = ["fire_mage", "illusionist", "thief", "sorceress"]
+const SIDE_LEFT: Array[String] = ["fire_mage", "illusionist", "thief", "sorceress", "voidling"]
+
+
+func _apply_side_rows(body: Sprite2D, dir: Vector2) -> bool:
+	var sprite_id := str(body.get_meta("sprite_id", ""))
+	var row := -1
+	if dir.y == 0.0 and dir.x > 0.0 and SIDE_RIGHT.has(sprite_id):
+		row = 2
+	elif dir.y == 0.0 and dir.x < 0.0 and SIDE_LEFT.has(sprite_id):
+		row = 6
+	if row >= 0:
+		var tex := _tex_path("res://art/sprites/walk/%s.png" % sprite_id)
+		if body.texture != tex or body.hframes < WALK_COLUMNS or body.vframes < WALK_ROWS:
+			body.texture = tex
+			body.hframes = WALK_COLUMNS
+			body.vframes = WALK_ROWS
+			body.frame = 0
+		body.flip_h = false
+		body.set_meta("side_row", row)
+		body.set_meta("rear_row", -1)
+		body.set_meta("facing", row)
+		body.set_meta("showing_back", false)
+		return true
+	if int(body.get_meta("side_row", -1)) >= 0:
+		body.texture = _tex(sprite_id)
+		body.hframes = 3
+		body.vframes = 1
+		body.frame = 0
+		body.flip_h = false
+		body.set_meta("side_row", -1)
 		body.set_meta("showing_back", false)
 	return false
 
@@ -506,10 +544,11 @@ func _move(delta: float) -> void:
 		var body: Sprite2D = player.get_node("Body")
 		var facing := Vector2(x, y)
 		# Up, including the up-left and up-right diagonals, uses the back walk.
-		# Straight left and right, and the down diagonals, keep the front turn.
+		# Straight left and right use the new side rows when that class has one.
+		# Down diagonals keep the front turn.
 		# Sorceress and Voidling have no rear file. Their new backs are rows
 		# in the walk sheet, so those two load that row instead.
-		if not _apply_rear_rows(body, facing):
+		if not _apply_rear_rows(body, facing) and not _apply_side_rows(body, facing):
 			if y < 0.0:
 				body.flip_h = false
 				_show_back(body, true)
@@ -528,6 +567,8 @@ func _move(delta: float) -> void:
 		var idle: Sprite2D = player.get_node("Body")
 		if int(idle.get_meta("rear_row", -1)) >= 0:
 			idle.frame_coords = Vector2i(0, int(idle.get_meta("rear_row")))
+		elif int(idle.get_meta("side_row", -1)) >= 0:
+			idle.frame_coords = Vector2i(0, int(idle.get_meta("side_row")))
 		elif idle.hframes > 1 and idle.vframes <= 1:
 			idle.frame = 0
 	_bob(moving)
@@ -1670,7 +1711,8 @@ func _anim_preview() -> void:
 		_set_body("hero", str(Game.class_def()["sprite"]))
 		var body: Sprite2D = player.get_node("Body")
 		for dir in dirs:
-			_apply_rear_rows(body, dir)
+			if not _apply_rear_rows(body, dir):
+				_apply_side_rows(body, dir)
 			for _step in 4:
 				player.position += dir.normalized() * 10.0
 				_step_walk(body, 0.14, dir)
