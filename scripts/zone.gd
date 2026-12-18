@@ -322,6 +322,38 @@ func _show_back(body: Sprite2D, on: bool) -> void:
 	body.frame = mini(frame, body.hframes - 1)
 
 
+# Sorceress and Voidling keep their new backs on the walk sheet: northeast
+# row 3, north row 4, northwest row 5. The other classes still use rear/.
+func _apply_rear_rows(body: Sprite2D, dir: Vector2) -> bool:
+	var sprite_id := str(body.get_meta("sprite_id", ""))
+	if sprite_id != "sorceress" and sprite_id != "voidling":
+		return false
+	if dir.y < 0.0:
+		var row := _facing_row(dir)
+		if row != 3 and row != 4 and row != 5:
+			row = 4
+		var tex := _tex_path("res://art/sprites/walk/%s.png" % sprite_id)
+		if body.texture != tex or body.hframes < WALK_COLUMNS or body.vframes < WALK_ROWS:
+			body.texture = tex
+			body.hframes = WALK_COLUMNS
+			body.vframes = WALK_ROWS
+			body.frame = 0
+		body.flip_h = false
+		body.set_meta("rear_row", row)
+		body.set_meta("facing", row)
+		body.set_meta("showing_back", false)
+		return true
+	if int(body.get_meta("rear_row", -1)) >= 0:
+		body.texture = _tex(sprite_id)
+		body.hframes = 3
+		body.vframes = 1
+		body.frame = 0
+		body.flip_h = false
+		body.set_meta("rear_row", -1)
+		body.set_meta("showing_back", false)
+	return false
+
+
 func _frame_size(body: Sprite2D) -> Vector2:
 	var cols := maxi(body.hframes, 1)
 	var rows := maxi(body.vframes, 1)
@@ -472,25 +504,31 @@ func _move(delta: float) -> void:
 		player.position.x = clampf(player.position.x, 24, map_size.x - 24)
 		player.position.y = clampf(player.position.y, 48, map_size.y - 24)
 		var body: Sprite2D = player.get_node("Body")
+		var facing := Vector2(x, y)
 		# Up, including the up-left and up-right diagonals, uses the back walk.
 		# Straight left and right, and the down diagonals, keep the front turn.
-		if y < 0.0:
-			body.flip_h = false
-			_show_back(body, true)
-		elif x < 0.0:
-			body.flip_h = true
-			_show_back(body, false)
-		elif x > 0.0:
-			body.flip_h = false
-			_show_back(body, false)
-		else:
-			_show_back(body, false)
-		_step_walk(body, delta)
+		# Sorceress and Voidling have no rear file. Their new backs are rows
+		# in the walk sheet, so those two load that row instead.
+		if not _apply_rear_rows(body, facing):
+			if y < 0.0:
+				body.flip_h = false
+				_show_back(body, true)
+			elif x < 0.0:
+				body.flip_h = true
+				_show_back(body, false)
+			elif x > 0.0:
+				body.flip_h = false
+				_show_back(body, false)
+			else:
+				_show_back(body, false)
+		_step_walk(body, delta, facing)
 		Game.walk_outside_combat(delta, true)
 	else:
 		walk_clock = 0.0
 		var idle: Sprite2D = player.get_node("Body")
-		if idle.hframes > 1 and idle.vframes <= 1:
+		if int(idle.get_meta("rear_row", -1)) >= 0:
+			idle.frame_coords = Vector2i(0, int(idle.get_meta("rear_row")))
+		elif idle.hframes > 1 and idle.vframes <= 1:
 			idle.frame = 0
 	_bob(moving)
 	_refresh_enemy_labels()
@@ -1632,6 +1670,7 @@ func _anim_preview() -> void:
 		_set_body("hero", str(Game.class_def()["sprite"]))
 		var body: Sprite2D = player.get_node("Body")
 		for dir in dirs:
+			_apply_rear_rows(body, dir)
 			for _step in 4:
 				player.position += dir.normalized() * 10.0
 				_step_walk(body, 0.14, dir)
