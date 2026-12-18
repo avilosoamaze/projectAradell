@@ -13,3 +13,4 @@ Version 1.4
 - Sorceress and Voidling are selectable cards on the character create screen, beside Fire Mage, Witch, Illusionist, and Thief.
 - Sorceress and Voidling up, northwest, and northeast load the walk sheet rows because they have no rear file.
 - Escape on the New Game screen returns to the title. It no longer opens Choose a Character. Escape in the wasteland still opens or closes the pause menu.
+- The leftover white spots on the Voidling are gone. art/sprites/voidling.png and art/sprites/walk/voidling.png had near-white pixels in the front-sheet gaps and on the rear and four diagonal rows. Those pixels are now transparent. The blue core, green gems, orange chest, and purple armor are unchanged.
