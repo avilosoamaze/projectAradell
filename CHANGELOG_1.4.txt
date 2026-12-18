@@ -12,3 +12,4 @@ Version 1.4
 - Typed names keep their capitals. Silkscreen draws a lowercase letter with the same outline as the capital, so the name field and the saved name looked like all capitals. fonts/AradellName-Regular.ttf is that font with lowercase outlines at 74.88% of capital height (468/625), raised from 60% so they are easier to read and still shorter than capitals. The name field, the character slot, the profile name, the delete-confirmation field, and the character's battle line use it. "DjCb" and "DJCB" are different on screen. The saved spelling is unchanged.
 - Sorceress and Voidling are selectable cards on the character create screen, beside Fire Mage, Witch, Illusionist, and Thief.
 - Sorceress and Voidling up, northwest, and northeast load the walk sheet rows because they have no rear file.
+- Escape on the New Game screen returns to the title. It no longer opens Choose a Character. Escape in the wasteland still opens or closes the pause menu.

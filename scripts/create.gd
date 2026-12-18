@@ -85,17 +85,17 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
 		get_viewport().set_input_as_handled()
-		_back_to_select()
+		_back_to_title()
 
 
-func _back_to_select() -> void:
+func _back_to_title() -> void:
 	if _leaving:
 		return
 	_leaving = true
-	var err := get_tree().change_scene_to_file("res://scenes/character_select.tscn")
+	var err := get_tree().change_scene_to_file("res://scenes/title.tscn")
 	if err != OK:
 		_leaving = false
-		push_error("Could not open character select (%s)" % err)
+		push_error("Could not open the title (%s)" % err)
 
 
 func _card(class_id: String) -> PanelContainer:
