@@ -61,10 +61,10 @@ func _ready() -> void:
 
 	var row := HBoxContainer.new()
 	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	row.add_theme_constant_override("separation", 16)
+	row.add_theme_constant_override("separation", 12)
 	root.add_child(row)
 
-	for class_id in ["fire_mage", "witch", "illusionist", "thief"]:
+	for class_id in ["fire_mage", "witch", "illusionist", "thief", "sorceress", "voidling"]:
 		row.add_child(_card(class_id))
 
 	var begin := Button.new()
@@ -123,6 +123,7 @@ func _card(class_id: String) -> PanelContainer:
 	var title := Label.new()
 	title.text = str(cls["name"])
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title.add_theme_font_size_override("font_size", 18)
 	title.add_theme_color_override("font_color", Color("f0c36a"))
 	box.add_child(title)
@@ -133,7 +134,9 @@ func _card(class_id: String) -> PanelContainer:
 	var body := Label.new()
 	body.text = str(cls["summary"])
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	body.custom_minimum_size = Vector2(220, 120)
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.custom_minimum_size = Vector2(0, 96)
 	box.add_child(body)
 	_cards[class_id] = panel
 	return panel

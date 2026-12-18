@@ -127,7 +127,7 @@
       "mp": 46,
       "speed": 8,
       "map_speed": 180,
-      "summary": "A fifth caster. Spark is her free basic attack. Bolt, Surge, and Glint are placeholders until David names the real kit. No sprite until a Canva file is linked.",
+      "summary": "A fifth caster. Spark is her free basic attack. Bolt, Surge, and Glint are placeholders until David names the real kit.",
       "basic_attack": "spark",
       "abilities": ["spark", "bolt", "surge", "glint"]
     },
@@ -139,7 +139,7 @@
       "mp": 44,
       "speed": 9,
       "map_speed": 180,
-      "summary": "A sixth class. Wisp is the free basic attack. Hollow, Maw, and Nick are placeholders until David names the real kit. No sprite until a Canva file is linked.",
+      "summary": "A sixth class. Wisp is the free basic attack. Hollow, Maw, and Nick are placeholders until David names the real kit.",
       "basic_attack": "wisp",
       "abilities": ["wisp", "hollow", "maw", "nick"]
     }

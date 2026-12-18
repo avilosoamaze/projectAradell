@@ -5,7 +5,7 @@ extends RefCounted
 
 
 ## Silkscreen draws lowercase with the same outline as uppercase. Names use a
-## copy whose lowercase sits at 60% size, so "DjCb" and "DJCB" can be told apart.
+## copy whose lowercase sits at 74.88% of capital height, so "DjCb" and "DJCB" can be told apart.
 static var _name_font: FontFile
 
 
