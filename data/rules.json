@@ -32,7 +32,10 @@
       "decoy_hp_divisor": 4,
       "bolt": 16,
       "surge": 10,
-      "glint": 4
+      "glint": 4,
+      "hollow": 16,
+      "maw": 10,
+      "nick": 4
     }
   },
   "animals": ["toad", "sheep", "chicken", "rat", "crab"],
@@ -127,6 +130,18 @@
       "summary": "A fifth caster. Spark is her free basic attack. Bolt, Surge, and Glint are placeholders until David names the real kit. No sprite until a Canva file is linked.",
       "basic_attack": "spark",
       "abilities": ["spark", "bolt", "surge", "glint"]
+    },
+    "voidling": {
+      "name": "Voidling",
+      "role": "Void",
+      "sprite": "voidling",
+      "hp": 82,
+      "mp": 44,
+      "speed": 9,
+      "map_speed": 180,
+      "summary": "A sixth class. Wisp is the free basic attack. Hollow, Maw, and Nick are placeholders until David names the real kit. No sprite until a Canva file is linked.",
+      "basic_attack": "wisp",
+      "abilities": ["wisp", "hollow", "maw", "nick"]
     }
   },
   "abilities": {
@@ -269,6 +284,51 @@
       "element": "",
       "area": false,
       "summary": "Placeholder attack. One enemy. No MP. Not her basic attack."
+    },
+    "wisp": {
+      "name": "Wisp",
+      "mp": 0,
+      "spell": false,
+      "basic": true,
+      "target": "one_enemy",
+      "resolve": "damage",
+      "amount": "cinder",
+      "element": "",
+      "area": false,
+      "summary": "The Voidling's free basic attack. A wisp hits one enemy. No MP. Placeholder."
+    },
+    "hollow": {
+      "name": "Hollow",
+      "mp": 8,
+      "spell": true,
+      "target": "one_enemy",
+      "resolve": "damage",
+      "amount": "hollow",
+      "element": "",
+      "area": false,
+      "summary": "Placeholder spell. One enemy. Costs MP."
+    },
+    "maw": {
+      "name": "Maw",
+      "mp": 12,
+      "spell": true,
+      "target": "pack",
+      "resolve": "damage",
+      "amount": "maw",
+      "element": "",
+      "area": true,
+      "summary": "Placeholder spell. The selected enemy's pack. With no packs, every enemy."
+    },
+    "nick": {
+      "name": "Nick",
+      "mp": 0,
+      "spell": false,
+      "target": "one_enemy",
+      "resolve": "damage",
+      "amount": "nick",
+      "element": "",
+      "area": false,
+      "summary": "Placeholder attack. One enemy. No MP. Not the basic attack."
     },
     "hex": {
       "name": "Hex",
