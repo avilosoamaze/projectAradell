@@ -341,6 +341,7 @@ func _apply_rear_rows(body: Sprite2D, dir: Vector2) -> bool:
 		body.flip_h = false
 		body.set_meta("rear_row", row)
 		body.set_meta("side_row", -1)
+		body.set_meta("diag_row", -1)
 		body.set_meta("facing", row)
 		body.set_meta("showing_back", false)
 		return true
@@ -355,8 +356,47 @@ func _apply_rear_rows(body: Sprite2D, dir: Vector2) -> bool:
 	return false
 
 
+# Southeast, northeast, northwest, and southwest for the classes whose
+# version 1.5 paste had a new sheet. Rows are 1, 3, 5, and 7.
+const DIAGONAL_CLASSES: Array[String] = ["fire_mage", "illusionist", "thief", "sorceress"]
+
+
+func _apply_diag_rows(body: Sprite2D, dir: Vector2) -> bool:
+	var sprite_id := str(body.get_meta("sprite_id", ""))
+	if not DIAGONAL_CLASSES.has(sprite_id):
+		return false
+	var row := -1
+	if dir.length_squared() > 0.0001:
+		var faced := _facing_row(dir)
+		if faced == 1 or faced == 3 or faced == 5 or faced == 7:
+			row = faced
+	if row >= 0:
+		var tex := _tex_path("res://art/sprites/walk/%s.png" % sprite_id)
+		if body.texture != tex or body.hframes < WALK_COLUMNS or body.vframes < WALK_ROWS:
+			body.texture = tex
+			body.hframes = WALK_COLUMNS
+			body.vframes = WALK_ROWS
+			body.frame = 0
+		body.flip_h = false
+		body.set_meta("diag_row", row)
+		body.set_meta("rear_row", -1)
+		body.set_meta("side_row", -1)
+		body.set_meta("facing", row)
+		body.set_meta("showing_back", false)
+		return true
+	if int(body.get_meta("diag_row", -1)) >= 0:
+		body.texture = _tex(sprite_id)
+		body.hframes = 3
+		body.vframes = 1
+		body.frame = 0
+		body.flip_h = false
+		body.set_meta("diag_row", -1)
+		body.set_meta("showing_back", false)
+	return false
+
+
 # Straight left and right for the classes that received a version 1.5 side
-# sheet. East is row 2, west is row 6. Down diagonals stay on the front sheet.
+# sheet. East is row 2, west is row 6.
 const SIDE_RIGHT: Array[String] = ["fire_mage", "illusionist", "thief", "sorceress"]
 const SIDE_LEFT: Array[String] = ["fire_mage", "illusionist", "thief", "sorceress", "voidling"]
 
@@ -378,6 +418,7 @@ func _apply_side_rows(body: Sprite2D, dir: Vector2) -> bool:
 		body.flip_h = false
 		body.set_meta("side_row", row)
 		body.set_meta("rear_row", -1)
+		body.set_meta("diag_row", -1)
 		body.set_meta("facing", row)
 		body.set_meta("showing_back", false)
 		return true
@@ -543,12 +584,11 @@ func _move(delta: float) -> void:
 		player.position.y = clampf(player.position.y, 48, map_size.y - 24)
 		var body: Sprite2D = player.get_node("Body")
 		var facing := Vector2(x, y)
-		# Up, including the up-left and up-right diagonals, uses the back walk.
-		# Straight left and right use the new side rows when that class has one.
-		# Down diagonals keep the front turn.
-		# Sorceress and Voidling have no rear file. Their new backs are rows
-		# in the walk sheet, so those two load that row instead.
-		if not _apply_rear_rows(body, facing) and not _apply_side_rows(body, facing):
+		# The four diagonals use the walk-sheet rows when that class has a new
+		# sheet. Straight up still uses the back. Straight left and right use
+		# the side rows. Sorceress and Voidling have no rear file, so straight
+		# up loads the north row of the walk sheet.
+		if not _apply_diag_rows(body, facing) and not _apply_rear_rows(body, facing) and not _apply_side_rows(body, facing):
 			if y < 0.0:
 				body.flip_h = false
 				_show_back(body, true)
@@ -565,7 +605,9 @@ func _move(delta: float) -> void:
 	else:
 		walk_clock = 0.0
 		var idle: Sprite2D = player.get_node("Body")
-		if int(idle.get_meta("rear_row", -1)) >= 0:
+		if int(idle.get_meta("diag_row", -1)) >= 0:
+			idle.frame_coords = Vector2i(0, int(idle.get_meta("diag_row")))
+		elif int(idle.get_meta("rear_row", -1)) >= 0:
 			idle.frame_coords = Vector2i(0, int(idle.get_meta("rear_row")))
 		elif int(idle.get_meta("side_row", -1)) >= 0:
 			idle.frame_coords = Vector2i(0, int(idle.get_meta("side_row")))
@@ -1711,7 +1753,7 @@ func _anim_preview() -> void:
 		_set_body("hero", str(Game.class_def()["sprite"]))
 		var body: Sprite2D = player.get_node("Body")
 		for dir in dirs:
-			if not _apply_rear_rows(body, dir):
+			if not _apply_diag_rows(body, dir) and not _apply_rear_rows(body, dir):
 				_apply_side_rows(body, dir)
 			for _step in 4:
 				player.position += dir.normalized() * 10.0
