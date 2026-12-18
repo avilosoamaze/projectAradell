@@ -47,6 +47,7 @@ func _ready() -> void:
 	name_edit.text = "Wanderer"
 	name_edit.custom_minimum_size = Vector2(360, 40)
 	name_edit.max_length = 16
+	UiThemeScript.apply_name_font(name_edit)
 	name_edit.text_changed.connect(func(_next: String) -> void:
 		if _name_note != null:
 			_name_note.text = ""

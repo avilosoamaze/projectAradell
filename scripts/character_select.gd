@@ -128,15 +128,25 @@ func _add_slot(summary: Dictionary) -> Button:
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(box)
 
+	var name_row := HBoxContainer.new()
+	name_row.add_theme_constant_override("separation", 0)
+	name_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(name_row)
+	var name_label := Label.new()
+	name_label.text = hero_name
+	name_label.clip_text = false
+	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UiThemeScript.apply_name_font(name_label)
+	name_row.add_child(name_label)
 	var info := Label.new()
-	info.text = "%s  ·  %s  ·  Lv %d  ·  %s" % [
-		hero_name,
+	info.text = "  ·  %s  ·  Lv %d  ·  %s" % [
 		str(summary["class_name"]),
 		int(summary["level"]),
 		zone_name,
 	]
 	info.clip_text = false
-	box.add_child(info)
+	info.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	name_row.add_child(info)
 
 	var actions := HBoxContainer.new()
 	actions.add_theme_constant_override("separation", 12)
@@ -214,6 +224,7 @@ func _build_confirm() -> void:
 
 	_confirm_edit = LineEdit.new()
 	_confirm_edit.custom_minimum_size = Vector2(520, 40)
+	UiThemeScript.apply_name_font(_confirm_edit)
 	_confirm_edit.text_submitted.connect(func(_typed: String) -> void:
 		_try_delete()
 	)

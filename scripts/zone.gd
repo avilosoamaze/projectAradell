@@ -24,6 +24,7 @@ var hint: Label
 var banner: Label
 var summary: Label
 var profile_panel: PanelContainer
+var profile_name: Label
 var profile_label: Label
 var profile_xp_bar: ProgressBar
 var pause_panel: PanelContainer
@@ -147,7 +148,7 @@ func _save_and_exit_to_title() -> void:
 	if not write_save():
 		push_error("Save failed before exit to title.")
 		if profile_panel != null and profile_panel.visible:
-			profile_label.text = _profile_text() + "\n\nSave failed."
+			_fill_profile("\n\nSave failed.")
 		return
 	if pause_panel != null and pause_panel.visible:
 		_close_pause_menu()
@@ -361,9 +362,13 @@ func _build_ui() -> void:
 	var profile_box := VBoxContainer.new()
 	profile_box.add_theme_constant_override("separation", 8)
 	profile_panel.add_child(profile_box)
+	profile_name = Label.new()
+	profile_name.name = "ProfileName"
+	preload("res://scripts/ui_theme.gd").apply_name_font(profile_name)
+	profile_box.add_child(profile_name)
 	profile_label = Label.new()
 	profile_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	profile_label.custom_minimum_size = Vector2(450, 240)
+	profile_label.custom_minimum_size = Vector2(450, 220)
 	profile_box.add_child(profile_label)
 	profile_xp_bar = ProgressBar.new()
 	profile_xp_bar.name = "XpBar"
@@ -862,7 +867,7 @@ func _toggle_profile() -> void:
 
 
 func _open_profile() -> void:
-	profile_label.text = _profile_text()
+	_fill_profile()
 	_apply_xp_bar()
 	profile_panel.visible = true
 	profile_panel.set_meta("shown_xp", Game.xp)
@@ -1017,8 +1022,13 @@ func _on_music_mute_pressed() -> void:
 
 func _save_from_profile() -> void:
 	var ok := write_save()
-	var base := _profile_text()
-	profile_label.text = base + ("\n\nSaved." if ok else "\n\nSave failed.")
+	_fill_profile("\n\nSaved." if ok else "\n\nSave failed.")
+
+
+func _fill_profile(extra: String = "") -> void:
+	if profile_name != null:
+		profile_name.text = Game.hero_name
+	profile_label.text = _profile_text() + extra
 
 
 func _profile_text() -> String:
@@ -1033,8 +1043,7 @@ func _profile_text() -> String:
 		hp_now = int(hero["hp"])
 		mp_now = int(hero["mp"])
 		mp_max = int(hero.get("mp_max", mp_max))
-	return "%s\n%s\n\nLevel  %d\nXP  %d / %d\nHP  %d/%d\nMP  %d/%d\nGauge speed  %d\nWalk speed  %d" % [
-		Game.hero_name,
+	return "%s\n\nLevel  %d\nXP  %d / %d\nHP  %d/%d\nMP  %d/%d\nGauge speed  %d\nWalk speed  %d" % [
 		str(cls["name"]),
 		Game.level,
 		Game.xp,
@@ -1061,7 +1070,7 @@ func _refresh_profile_xp_if_open() -> void:
 		return
 	if int(profile_panel.get_meta("shown_xp", -1)) == Game.xp and int(profile_panel.get_meta("shown_level", -1)) == Game.level:
 		return
-	profile_label.text = _profile_text()
+	_fill_profile()
 	_apply_xp_bar()
 	profile_panel.set_meta("shown_xp", Game.xp)
 	profile_panel.set_meta("shown_level", Game.level)
@@ -1491,6 +1500,8 @@ func _refresh_gauges() -> void:
 		if actor.get("hex") is Dictionary:
 			hex = "  %s" % str(actor["hex"]["kind"])
 		line.text = "%s  %d/%d  MP %d%s%s" % [str(actor["name"]), int(actor["hp"]), int(actor["hp_max"]), int(actor["mp"]), form, hex]
+		if id == "hero":
+			preload("res://scripts/ui_theme.gd").apply_name_font(line)
 		gauge_box.add_child(line)
 		var bar := ProgressBar.new()
 		bar.max_value = 100

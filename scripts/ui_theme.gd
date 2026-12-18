@@ -4,6 +4,26 @@ extends RefCounted
 ## depend on the editor's import cache.
 
 
+## Silkscreen draws lowercase with the same outline as uppercase. Names use a
+## copy whose lowercase sits at 60% size, so "DjCb" and "DJCB" can be told apart.
+static var _name_font: FontFile
+
+
+static func name_font() -> Font:
+	if _name_font == null:
+		var font := FontFile.new()
+		font.hinting = TextServer.HINTING_NONE
+		var err := font.load_dynamic_font("res://fonts/AradellName-Regular.ttf")
+		if err != OK:
+			push_error("Could not load the name font: %s" % err)
+		_name_font = font
+	return _name_font
+
+
+static func apply_name_font(control: Control) -> void:
+	control.add_theme_font_override("font", name_font())
+
+
 static func make() -> Theme:
 	var theme := Theme.new()
 	var font := FontFile.new()
