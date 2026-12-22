@@ -1,5 +1,88 @@
 {
   "wasteland": {
-    "name": "Wasteland"
+    "name": "Wasteland",
+    "hint": "Barren Wasteland",
+    "map": "res://art/map/wasteland-zone.png",
+    "exits": {
+      "left": {"zone": "frostfield", "arrive": "right"},
+      "right": {"zone": "jade_forest", "arrive": "left"},
+      "top": {"zone": "lantern_city", "arrive": "bottom"},
+      "bottom": {"zone": "frostfield", "arrive": "top"}
+    },
+    "foes": [
+      {"id": "vermin_1", "enemy": "ash_rat", "sprite": "rat", "name": "Ash Rat", "x": 640, "y": 180, "scale": 2},
+      {"id": "vermin_2", "enemy": "ash_rat", "sprite": "rat", "name": "Ash Rat", "x": 960, "y": 720, "scale": 2},
+      {"id": "vermin_3", "enemy": "ash_rat", "sprite": "rat", "name": "Ash Rat", "x": 1600, "y": 200, "scale": 2},
+      {"id": "vermin_4", "enemy": "ash_rat", "sprite": "rat", "name": "Ash Rat", "x": 2000, "y": 740, "scale": 2},
+      {"id": "vermin_5", "enemy": "ash_rat", "sprite": "rat", "name": "Ash Rat", "x": 2600, "y": 200, "scale": 2},
+      {"id": "vermin_6", "enemy": "ash_rat", "sprite": "rat", "name": "Ash Rat", "x": 520, "y": 1100, "scale": 2},
+      {"id": "vermin_7", "enemy": "ash_rat", "sprite": "rat", "name": "Ash Rat", "x": 1700, "y": 1280, "scale": 2},
+      {"id": "vermin_8", "enemy": "ash_rat", "sprite": "rat", "name": "Ash Rat", "x": 2800, "y": 1200, "scale": 2},
+      {"id": "scavenger", "enemy": "ash_scavenger", "sprite": "ash_scavenger", "name": "Ash Scavenger", "x": 2784, "y": 560, "scale": 1}
+    ]
+  },
+  "frostfield": {
+    "name": "Frostfield",
+    "hint": "Frostfield",
+    "map": "res://art/map/frostfield-zone.png",
+    "exits": {
+      "right": {"zone": "wasteland", "arrive": "left"},
+      "top": {"zone": "wasteland", "arrive": "bottom"},
+      "left": {"zone": "jade_forest", "arrive": "right"},
+      "bottom": {"zone": "lantern_city", "arrive": "top"}
+    },
+    "foes": [
+      {"id": "frostfield_vermin_1", "enemy": "ash_rat", "sprite": "rat", "name": "Ash Rat", "x": 640, "y": 180, "scale": 2},
+      {"id": "frostfield_vermin_2", "enemy": "ash_rat", "sprite": "rat", "name": "Ash Rat", "x": 960, "y": 720, "scale": 2},
+      {"id": "frostfield_vermin_3", "enemy": "ash_rat", "sprite": "rat", "name": "Ash Rat", "x": 1600, "y": 200, "scale": 2},
+      {"id": "frostfield_vermin_4", "enemy": "ash_rat", "sprite": "rat", "name": "Ash Rat", "x": 2000, "y": 740, "scale": 2},
+      {"id": "frostfield_vermin_5", "enemy": "ash_rat", "sprite": "rat", "name": "Ash Rat", "x": 2600, "y": 200, "scale": 2},
+      {"id": "frostfield_vermin_6", "enemy": "ash_rat", "sprite": "rat", "name": "Ash Rat", "x": 520, "y": 1100, "scale": 2},
+      {"id": "frostfield_vermin_7", "enemy": "ash_rat", "sprite": "rat", "name": "Ash Rat", "x": 1700, "y": 1280, "scale": 2},
+      {"id": "frostfield_vermin_8", "enemy": "ash_rat", "sprite": "rat", "name": "Ash Rat", "x": 2800, "y": 1200, "scale": 2},
+      {"id": "frostfield_scavenger", "enemy": "ash_scavenger", "sprite": "ash_scavenger", "name": "Ash Scavenger", "x": 2784, "y": 560, "scale": 1}
+    ]
+  },
+  "jade_forest": {
+    "name": "Jade Forest",
+    "hint": "Jade Forest",
+    "map": "res://art/map/jade-forest-zone.png",
+    "exits": {
+      "left": {"zone": "wasteland", "arrive": "right"},
+      "right": {"zone": "frostfield", "arrive": "left"},
+      "bottom": {"zone": "lantern_city", "arrive": "top"}
+    },
+    "foes": [
+      {"id": "jade_forest_vermin_1", "enemy": "ash_rat", "sprite": "rat", "name": "Ash Rat", "x": 640, "y": 180, "scale": 2},
+      {"id": "jade_forest_vermin_2", "enemy": "ash_rat", "sprite": "rat", "name": "Ash Rat", "x": 960, "y": 720, "scale": 2},
+      {"id": "jade_forest_vermin_3", "enemy": "ash_rat", "sprite": "rat", "name": "Ash Rat", "x": 1600, "y": 200, "scale": 2},
+      {"id": "jade_forest_vermin_4", "enemy": "ash_rat", "sprite": "rat", "name": "Ash Rat", "x": 2000, "y": 740, "scale": 2},
+      {"id": "jade_forest_vermin_5", "enemy": "ash_rat", "sprite": "rat", "name": "Ash Rat", "x": 2600, "y": 200, "scale": 2},
+      {"id": "jade_forest_vermin_6", "enemy": "ash_rat", "sprite": "rat", "name": "Ash Rat", "x": 520, "y": 1100, "scale": 2},
+      {"id": "jade_forest_vermin_7", "enemy": "ash_rat", "sprite": "rat", "name": "Ash Rat", "x": 1700, "y": 1280, "scale": 2},
+      {"id": "jade_forest_vermin_8", "enemy": "ash_rat", "sprite": "rat", "name": "Ash Rat", "x": 2800, "y": 1200, "scale": 2},
+      {"id": "jade_forest_scavenger", "enemy": "ash_scavenger", "sprite": "ash_scavenger", "name": "Ash Scavenger", "x": 2784, "y": 560, "scale": 1}
+    ]
+  },
+  "lantern_city": {
+    "name": "Lantern City",
+    "hint": "Lantern City",
+    "map": "res://art/map/lantern-city-zone.png",
+    "exits": {
+      "bottom": {"zone": "wasteland", "arrive": "top"},
+      "top": {"zone": "jade_forest", "arrive": "bottom"},
+      "left": {"zone": "frostfield", "arrive": "bottom"}
+    },
+    "foes": [
+      {"id": "lantern_city_vermin_1", "enemy": "ash_rat", "sprite": "rat", "name": "Ash Rat", "x": 640, "y": 180, "scale": 2},
+      {"id": "lantern_city_vermin_2", "enemy": "ash_rat", "sprite": "rat", "name": "Ash Rat", "x": 960, "y": 720, "scale": 2},
+      {"id": "lantern_city_vermin_3", "enemy": "ash_rat", "sprite": "rat", "name": "Ash Rat", "x": 1600, "y": 200, "scale": 2},
+      {"id": "lantern_city_vermin_4", "enemy": "ash_rat", "sprite": "rat", "name": "Ash Rat", "x": 2000, "y": 740, "scale": 2},
+      {"id": "lantern_city_vermin_5", "enemy": "ash_rat", "sprite": "rat", "name": "Ash Rat", "x": 2600, "y": 200, "scale": 2},
+      {"id": "lantern_city_vermin_6", "enemy": "ash_rat", "sprite": "rat", "name": "Ash Rat", "x": 520, "y": 1100, "scale": 2},
+      {"id": "lantern_city_vermin_7", "enemy": "ash_rat", "sprite": "rat", "name": "Ash Rat", "x": 1700, "y": 1280, "scale": 2},
+      {"id": "lantern_city_vermin_8", "enemy": "ash_rat", "sprite": "rat", "name": "Ash Rat", "x": 2800, "y": 1200, "scale": 2},
+      {"id": "lantern_city_scavenger", "enemy": "ash_scavenger", "sprite": "ash_scavenger", "name": "Ash Scavenger", "x": 2784, "y": 560, "scale": 1}
+    ]
   }
 }

@@ -50,6 +50,10 @@ const PARTY_CASTS: Array[String] = [
 ]
 var walk_clock := 0.0
 var map_texture: Texture2D
+var zone_record: Dictionary = {}
+var zone_map_panel: Control
+var zone_changing := false
+var zone_map_open := false
 var battle_music: AudioStreamPlayer
 var battle_fade: Tween
 var battle_token := 0
@@ -65,7 +69,11 @@ const ZONE_ID := "wasteland"
 
 
 func _ready() -> void:
-	Game.zone_id = ZONE_ID
+	if Game.zone_id == "" or not Game.zones_data.has(Game.zone_id):
+		Game._load_zone_data()
+	if Game.zone_id == "" or not Game.zones_data.has(Game.zone_id):
+		Game.zone_id = ZONE_ID
+	zone_record = Game.zones_data[Game.zone_id]
 	_prepare_battle_music()
 	_prepare_field_music()
 	_build_map()
@@ -81,7 +89,7 @@ func _ready() -> void:
 
 
 func _build_map() -> void:
-	map_texture = Game.load_texture("res://art/map/wasteland-zone.png")
+	map_texture = Game.load_texture(str(zone_record.get("map", "res://art/map/wasteland-zone.png")))
 	var ground: Texture2D = map_texture
 	var plate := Vector2(ground.get_width(), ground.get_height())
 	var cols := 3
@@ -157,32 +165,158 @@ func _save_and_exit_to_title() -> void:
 	get_tree().change_scene_to_file("res://scenes/title.tscn")
 
 
+func _zone_hint() -> String:
+	return str(zone_record.get("hint", zone_record.get("name", "Wasteland")))
+
+
+func _try_zone_exit() -> bool:
+	if in_fight or zone_changing or player == null:
+		return false
+	var edge := ""
+	if player.position.x < 24.0:
+		edge = "left"
+	elif player.position.x > map_size.x - 24.0:
+		edge = "right"
+	elif player.position.y < 48.0:
+		edge = "top"
+	elif player.position.y > map_size.y - 24.0:
+		edge = "bottom"
+	if edge == "":
+		return false
+	var exits: Dictionary = zone_record.get("exits", {})
+	if not exits.has(edge):
+		return false
+	_enter_zone(exits[edge])
+	return true
+
+
+func _enter_zone(exit: Dictionary) -> void:
+	zone_changing = true
+	var dest := str(exit.get("zone", ""))
+	var arrive := str(exit.get("arrive", "left"))
+	Game._load_zone_data()
+	if dest == "" or not Game.zones_data.has(dest):
+		zone_changing = false
+		return
+	var x := clampf(player.position.x, 64.0, map_size.x - 64.0)
+	var y := clampf(player.position.y, 72.0, map_size.y - 64.0)
+	if arrive == "left":
+		x = 64.0
+	elif arrive == "right":
+		x = map_size.x - 64.0
+	elif arrive == "top":
+		y = 72.0
+	elif arrive == "bottom":
+		y = map_size.y - 64.0
+	Game.zone_id = dest
+	Game.zone_position = Vector2(x, y)
+	get_tree().change_scene_to_file("res://scenes/zone.tscn")
+
+
+func _toggle_zone_map() -> void:
+	if zone_map_open:
+		_close_zone_map()
+	else:
+		_open_zone_map()
+
+
+func _open_zone_map() -> void:
+	if zone_map_panel == null:
+		_build_zone_map()
+	_paint_zone_map()
+	zone_map_panel.visible = true
+	zone_map_open = true
+
+
+func _close_zone_map() -> void:
+	zone_map_open = false
+	if zone_map_panel != null:
+		zone_map_panel.visible = false
+
+
+func _build_zone_map() -> void:
+	var layer := CanvasLayer.new()
+	layer.name = "ZoneMapLayer"
+	layer.layer = 20
+	add_child(layer)
+	zone_map_panel = Control.new()
+	zone_map_panel.name = "ZoneMap"
+	zone_map_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	zone_map_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	zone_map_panel.visible = false
+	layer.add_child(zone_map_panel)
+	var dim := ColorRect.new()
+	dim.color = Color(0.05, 0.04, 0.04, 0.82)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	zone_map_panel.add_child(dim)
+	var title := Label.new()
+	title.name = "MapTitle"
+	title.position = Vector2(40, 24)
+	title.size = Vector2(800, 32)
+	title.add_theme_font_size_override("font_size", 22)
+	title.add_theme_color_override("font_color", Color("f4e2c4"))
+	zone_map_panel.add_child(title)
+	var board := Control.new()
+	board.name = "MapBoard"
+	board.position = Vector2(48, 72)
+	board.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	zone_map_panel.add_child(board)
+	for y in 2:
+		for x in 3:
+			var tile := TextureRect.new()
+			tile.name = "Tile_%d_%d" % [x, y]
+			tile.texture = map_texture
+			tile.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			tile.stretch_mode = TextureRect.STRETCH_SCALE
+			tile.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			board.add_child(tile)
+	var mark := ColorRect.new()
+	mark.name = "PlayerMark"
+	mark.color = Color("f0c36a")
+	mark.size = Vector2(12, 12)
+	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	board.add_child(mark)
+
+
+func _paint_zone_map() -> void:
+	if zone_map_panel == null or map_texture == null or map_size.x <= 0.0:
+		return
+	var title: Label = zone_map_panel.get_node("MapTitle")
+	title.text = "%s  ·  M closes the map" % str(zone_record.get("name", Game.zone_id))
+	var board: Control = zone_map_panel.get_node("MapBoard")
+	var scale := minf(1040.0 / map_size.x, 740.0 / map_size.y)
+	var drawn := map_size * scale
+	board.size = drawn
+	var plate := Vector2(map_texture.get_width(), map_texture.get_height()) * scale
+	for y in 2:
+		for x in 3:
+			var tile: TextureRect = board.get_node("Tile_%d_%d" % [x, y])
+			tile.texture = map_texture
+			tile.position = Vector2(x * plate.x, y * plate.y)
+			tile.size = plate
+	var mark: ColorRect = board.get_node("PlayerMark")
+	var spot := Vector2.ZERO
+	if player != null:
+		spot = player.position
+	mark.position = spot * scale - mark.size * 0.5
+
+
 func _build_foe() -> void:
-	var plate_w: int = map_texture.get_width()
-	# Eight level-1 ash rats, off the path, one encounter at a time.
-	var spots: Array[Vector2] = [
-		Vector2(640, 180),
-		Vector2(960, 720),
-		Vector2(1600, 200),
-		Vector2(2000, 740),
-		Vector2(2600, 200),
-		Vector2(520, 1100),
-		Vector2(1700, 1280),
-		Vector2(2800, 1200),
-	]
-	var index := 1
-	for spot in spots:
-		var rat := _make_actor("vermin_%d" % index, "rat", spot, "Ash Rat")
-		rat.set_meta("enemy_id", "ash_rat")
-		rat.set_meta("sprite_id", "rat")
-		_prepare_enemy_label(rat, "Ash Rat")
-		field_foes.append(rat)
-		index += 1
-	foe = _make_actor("scavenger", "ash_scavenger", Vector2(plate_w * 2 + 480, 560), "Ash Scavenger")
-	foe.set_meta("enemy_id", "ash_scavenger")
-	foe.set_meta("sprite_id", "ash_scavenger")
-	_prepare_enemy_label(foe, "Ash Scavenger")
-	field_foes.append(foe)
+	# Same encounter pattern as the wasteland: eight level-1 ash rats and one scavenger.
+	for row in zone_record.get("foes", []):
+		var foe_row: Dictionary = row
+		var node := _make_actor(str(foe_row["id"]), str(foe_row["sprite"]), Vector2(float(foe_row["x"]), float(foe_row["y"])), str(foe_row["name"]))
+		node.set_meta("enemy_id", str(foe_row["enemy"]))
+		node.set_meta("sprite_id", str(foe_row["sprite"]))
+		var body: Sprite2D = node.get_node("Body")
+		var scale_n := float(foe_row.get("scale", 1))
+		body.scale = Vector2(scale_n, scale_n)
+		_prepare_enemy_label(node, str(foe_row["name"]))
+		field_foes.append(node)
+		if str(foe_row["enemy"]) == "ash_scavenger":
+			foe = node
 
 
 func _enemy_record(enemy_id: String) -> Dictionary:
@@ -452,7 +586,7 @@ func _build_ui() -> void:
 	hint.position = Vector2(24, 16)
 	hint.size = Vector2(860, 64)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint.text = "Barren Wasteland\nArrows or WASD move. The plate is one screen. Z talks. Esc opens the pause menu."
+	hint.text = "%s\nArrows or WASD move. M opens the zone map. Esc opens the pause menu." % _zone_hint()
 	root.add_child(hint)
 
 	var profile_button := Button.new()
@@ -563,7 +697,7 @@ func _process(delta: float) -> void:
 
 
 func _move(delta: float) -> void:
-	if preview_driving:
+	if preview_driving or zone_map_open or zone_changing:
 		return
 	var x := 0.0
 	var y := 0.0
@@ -580,6 +714,8 @@ func _move(delta: float) -> void:
 		var speed := float(Game.class_def()["map_speed"])
 		var step := Vector2(x, y).normalized() * speed * delta
 		player.position += step
+		if _try_zone_exit():
+			return
 		player.position.x = clampf(player.position.x, 24, map_size.x - 24)
 		player.position.y = clampf(player.position.y, 48, map_size.y - 24)
 		var body: Sprite2D = player.get_node("Body")
@@ -618,12 +754,12 @@ func _move(delta: float) -> void:
 	var nearest := _nearest_foe()
 	var hp_line := _hp_line()
 	if str(state.get("phase", "")) == "victory" or str(state.get("phase", "")) == "escaped":
-		hint.text = "Barren Wasteland\n%s\nZ fights again. Esc opens the pause menu." % hp_line
+		hint.text = "%s\n%s\nZ fights again. Esc opens the pause menu." % [_zone_hint(), hp_line]
 	elif nearest != null:
 		var met: Label = nearest.get_node("Name")
 		hint.text = "%s\n%s\nZ to fight. Esc opens the pause menu." % [met.text, hp_line]
 	else:
-		hint.text = "Barren Wasteland\n%s\nArrows or WASD move. Esc opens the pause menu." % hp_line
+		hint.text = "%s\n%s\nArrows or WASD move. M opens the zone map. Esc opens the pause menu." % [_zone_hint(), hp_line]
 
 
 func _bob(moving: bool) -> void:
@@ -640,7 +776,13 @@ func _bob(moving: bool) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_M and not in_fight:
+			_toggle_zone_map()
+			return
 		if event.keycode == KEY_ESCAPE:
+			if zone_map_open:
+				_close_zone_map()
+				return
 			if pause_panel != null and pause_panel.visible:
 				_pause_handle_escape()
 				return
