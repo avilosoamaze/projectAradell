@@ -2,6 +2,7 @@ extends Node2D
 
 const RulesScript = preload("res://scripts/sim/rules.gd")
 const BattleMenu = preload("res://scripts/battle_menu.gd")
+const ZoneMapScript = preload("res://scripts/zone_map.gd")
 
 var rules = RulesScript.new()
 var state: Dictionary = {}
@@ -11,6 +12,9 @@ var player: Node2D
 var foe: Node2D
 var field_foes: Array[Node2D] = []
 var map_size := Vector2.ZERO
+var map_cols := 3
+var map_rows := 2
+var zone_map: Control
 var mode := "move"
 var menu: Array = []
 var menu_index := 0
@@ -84,8 +88,10 @@ func _build_map() -> void:
 	map_texture = Game.load_texture("res://art/map/wasteland-zone.png")
 	var ground: Texture2D = map_texture
 	var plate := Vector2(ground.get_width(), ground.get_height())
-	var cols := 3
-	var rows := 2
+	map_cols = 3
+	map_rows = 2
+	var cols := map_cols
+	var rows := map_rows
 	map_size = Vector2(plate.x * cols, plate.y * rows)
 	var tiles := Node2D.new()
 	tiles.name = "Ground"
@@ -505,6 +511,7 @@ func _build_ui() -> void:
 	profile_box.add_child(close_profile)
 
 	_build_pause_menu(root)
+	_build_zone_map(root)
 
 	banner = Label.new()
 	banner.position = Vector2(280, 120)
@@ -547,6 +554,7 @@ func _build_ui() -> void:
 
 func _process(delta: float) -> void:
 	_refresh_profile_xp_if_open()
+	_refresh_zone_map()
 	if in_fight:
 		if state.is_empty():
 			return
@@ -564,6 +572,8 @@ func _process(delta: float) -> void:
 
 func _move(delta: float) -> void:
 	if preview_driving:
+		return
+	if zone_map != null and zone_map.visible:
 		return
 	var x := 0.0
 	var y := 0.0
@@ -644,12 +654,22 @@ func _unhandled_input(event: InputEvent) -> void:
 			if pause_panel != null and pause_panel.visible:
 				_pause_handle_escape()
 				return
+			if zone_map != null and zone_map.visible:
+				_close_zone_map()
+				return
 			if not in_fight and profile_panel != null and profile_panel.visible:
 				_close_profile()
 				return
 			_open_pause_menu()
 			return
+		if event.keycode == KEY_M:
+			if pause_panel != null and pause_panel.visible:
+				return
+			_toggle_zone_map()
+			return
 		if in_fight and pause_panel != null and pause_panel.visible:
+			return
+		if zone_map != null and zone_map.visible:
 			return
 		if not in_fight and (event.keycode == KEY_Z or event.keycode == KEY_ENTER or event.keycode == KEY_SPACE):
 			var nearest := _nearest_foe()
@@ -971,6 +991,43 @@ func _remove_dead_rat() -> void:
 	field_foes.erase(foe)
 	actors.erase(rat_id)
 	foe.queue_free()
+
+
+func _build_zone_map(root: Control) -> void:
+	zone_map = ZoneMapScript.new()
+	zone_map.name = "ZoneMap"
+	zone_map.visible = false
+	root.add_child(zone_map)
+	zone_map.set_zone(map_texture, map_size, map_cols, map_rows, Game.zone_display_name())
+
+
+func _toggle_zone_map() -> void:
+	if zone_map != null and zone_map.visible:
+		_close_zone_map()
+	else:
+		_open_zone_map()
+
+
+func _open_zone_map() -> void:
+	if zone_map == null:
+		return
+	if profile_panel != null and profile_panel.visible:
+		_close_profile()
+	zone_map.set_zone(map_texture, map_size, map_cols, map_rows, Game.zone_display_name())
+	if player != null:
+		zone_map.set_player_pos(player.position)
+	zone_map.visible = true
+
+
+func _close_zone_map() -> void:
+	if zone_map != null:
+		zone_map.visible = false
+
+
+func _refresh_zone_map() -> void:
+	if zone_map == null or not zone_map.visible or player == null:
+		return
+	zone_map.set_player_pos(player.position)
 
 
 func _toggle_profile() -> void:
