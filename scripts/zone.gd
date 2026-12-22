@@ -704,6 +704,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			_toggle_profile_hotkey()
 			return
 		if event.keycode == KEY_ESCAPE:
+			if profile_from_menu and profile_panel != null and profile_panel.visible:
+				_return_profile_to_menu()
+				return
 			if pause_panel != null and pause_panel.visible:
 				_pause_handle_escape()
 				return
@@ -716,19 +719,19 @@ func _unhandled_input(event: InputEvent) -> void:
 			_open_pause_menu()
 			return
 		if event.keycode == KEY_M:
-			if pause_panel != null and pause_panel.visible:
+			if _pause_menu_holds_input():
 				return
 			_toggle_zone_map()
 			return
 		if event.keycode == KEY_Z and zone_map != null and zone_map.visible:
-			if pause_panel != null and pause_panel.visible:
+			if _pause_menu_holds_input():
 				return
 			if zone_map.showing_global:
 				_open_zone_map()
 			else:
 				_open_global_map()
 			return
-		if in_fight and pause_panel != null and pause_panel.visible:
+		if in_fight and _pause_menu_holds_input():
 			return
 		if zone_map != null and zone_map.visible:
 			return
@@ -1155,9 +1158,13 @@ func _open_profile() -> void:
 
 
 func _hide_profile() -> void:
+	var restore_menu := profile_from_menu
 	if profile_panel != null:
 		profile_panel.visible = false
 	profile_from_menu = false
+	if restore_menu and pause_panel != null:
+		pause_panel.visible = true
+		_pause_show_main()
 
 
 func _close_profile() -> void:
@@ -1166,13 +1173,27 @@ func _close_profile() -> void:
 
 func _exit_profile() -> void:
 	var close_menu := profile_from_menu
+	profile_from_menu = false
 	_hide_profile()
 	if close_menu:
 		_close_pause_menu()
 
 
+func _return_profile_to_menu() -> void:
+	_hide_profile()
+	if pause_panel != null:
+		pause_panel.visible = true
+		_pause_show_main()
+
+
+func _pause_menu_holds_input() -> bool:
+	return (pause_panel != null and pause_panel.visible) or profile_from_menu
+
+
 func _pause_open_profile() -> void:
 	profile_from_menu = true
+	if pause_panel != null:
+		pause_panel.visible = false
 	_open_profile()
 
 
