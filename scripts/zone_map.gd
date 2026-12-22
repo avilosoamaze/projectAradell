@@ -121,7 +121,7 @@ func _build_legend() -> void:
 	box.add_child(legend_zones)
 	global_button = Button.new()
 	global_button.name = "GlobalMapButton"
-	global_button.text = "Global map (G)"
+	global_button.text = "Global map (Z)"
 	global_button.focus_mode = Control.FOCUS_NONE
 	global_button.pressed.connect(_on_global_pressed)
 	box.add_child(global_button)
@@ -172,7 +172,7 @@ func _draw() -> void:
 	var title := "All zones" if showing_global else "%s  ·  complete zone" % zone_title
 	var title_size := font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
 	draw_string(font, Vector2((size.x - title_size.x) * 0.5, 42.0), title, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color("f0c36a"))
-	var hint := "G global map. M closes the map" if not showing_global else "M closes the map. Zone map returns to this zone."
+	var hint := "Z global map. M closes the map" if not showing_global else "M closes the map. Zone map returns to this zone."
 	var hint_size := font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 16)
 	draw_string(font, Vector2((size.x - hint_size.x) * 0.5, size.y - 28.0), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("f4e2c4"))
 

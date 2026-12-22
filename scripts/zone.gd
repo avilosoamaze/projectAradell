@@ -716,10 +716,11 @@ func _unhandled_input(event: InputEvent) -> void:
 				return
 			_toggle_zone_map()
 			return
-		if event.keycode == KEY_G:
+		if event.keycode == KEY_Z and zone_map != null and zone_map.visible:
 			if pause_panel != null and pause_panel.visible:
 				return
-			_toggle_global_map()
+			if not zone_map.showing_global:
+				_open_global_map()
 			return
 		if in_fight and pause_panel != null and pause_panel.visible:
 			return
@@ -1095,15 +1096,6 @@ func _open_zone_map() -> void:
 	if player != null:
 		zone_map.set_player_pos(player.position)
 	zone_map.visible = true
-
-
-func _toggle_global_map() -> void:
-	if zone_map == null:
-		return
-	if zone_map.visible and zone_map.showing_global:
-		_close_zone_map()
-		return
-	_open_global_map()
 
 
 func _open_global_map() -> void:
