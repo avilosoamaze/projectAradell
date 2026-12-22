@@ -41,7 +41,7 @@ const TEXT := {
 	"mug": "A weak hit, about a ninth of Fire, plus a steal at a lower chance than Steal.",
 	"use": "One carried item and a legal target. The item is consumed and its effect runs.",
 	"escape": "A high chance the party leaves. Stolen items stay stolen. No corpse loot.",
-	"run": "Walk out before the gauge fills. HP stays. A minute of walking starts recovery.",
+	"run": "Walk out before the gauge fills. After you leave, HP restores to full.",
 }
 
 var rows: VBoxContainer

@@ -31,15 +31,17 @@ var mp_max := -1
 var level := 1
 ## Progress toward the next level. The profile bar reads this.
 var xp := 0
-## Seconds spent walking outside combat since the last fight ended.
+## Seconds spent recovering outside combat since the last fight ended.
 var walk_regen := 0.0
 var hp_fraction := 0.0
+## HP when the last fight ended. Recovery fills from this value to full.
+var regen_from_hp := -1
 ## Last field position and cleared encounters (restored when continuing).
 var zone_id := ZONE_WASTELAND
 var zone_position := Vector2(220, 560)
 var defeated_foes: Array = []
-const WALK_REGEN_DELAY := 60.0
-const WALK_REGEN_RATE := 1.0
+## After a fight, HP restores to full over this many seconds.
+const POST_BATTLE_REGEN_SECONDS := 2.5
 
 
 func _ready() -> void:
@@ -111,6 +113,7 @@ func note_hp(current: int, maximum: int) -> void:
 	hp = clampi(current, 0, hp_max)
 	walk_regen = 0.0
 	hp_fraction = 0.0
+	regen_from_hp = hp
 
 
 func note_mp(current: int, maximum: int) -> void:
@@ -156,28 +159,27 @@ func clear_hp() -> void:
 	mp_max = -1
 	walk_regen = 0.0
 	hp_fraction = 0.0
+	regen_from_hp = -1
 	zone_id = ZONE_WASTELAND
 	zone_position = Vector2(220, 560)
 	defeated_foes = []
 
 
-## Walking outside combat. The first minute does not heal. After that, each
-## further second of walking restores WALK_REGEN_RATE hit points. Standing still
-## does not count, and this never runs during a fight.
-func walk_outside_combat(delta: float, moving: bool) -> void:
-	if hp < 0 or hp_max <= 0 or not moving or hp >= hp_max:
+## After a fight, HP restores to full over POST_BATTLE_REGEN_SECONDS, whether
+## the player walks or stands still. This never runs during a fight.
+func walk_outside_combat(delta: float, _moving: bool = true) -> void:
+	if hp < 0 or hp_max <= 0 or hp >= hp_max:
 		return
-	var before := walk_regen
+	if regen_from_hp < 0:
+		regen_from_hp = hp
 	walk_regen += delta
-	if walk_regen <= WALK_REGEN_DELAY:
-		return
-	var regen_from := maxf(before, WALK_REGEN_DELAY)
-	hp_fraction += WALK_REGEN_RATE * (walk_regen - regen_from)
-	var gained := int(hp_fraction)
-	if gained <= 0:
-		return
-	hp_fraction -= float(gained)
-	hp = mini(hp_max, hp + gained)
+	var span := maxf(POST_BATTLE_REGEN_SECONDS, 0.001)
+	var t := clampf(walk_regen / span, 0.0, 1.0)
+	var filled := int(round(lerpf(float(regen_from_hp), float(hp_max), t)))
+	hp = clampi(filled, 0, hp_max)
+	if t >= 1.0:
+		hp = hp_max
+		hp_fraction = 0.0
 
 
 func test_walk_regen() -> String:
@@ -185,19 +187,16 @@ func test_walk_regen() -> String:
 	hp_max = 90
 	walk_regen = 0.0
 	hp_fraction = 0.0
-	walk_outside_combat(59.0, true)
-	if hp != 10:
-		return "regen healed before a minute of walking"
-	walk_outside_combat(30.0, false)
-	if hp != 10 or walk_regen != 59.0:
-		return "standing still advanced recovery"
-	walk_outside_combat(1.0, true)
-	if hp != 10:
-		return "the first minute of walking healed"
-	walk_outside_combat(3.0, true)
-	if hp != 13:
-		return "regen rate %d" % hp
+	regen_from_hp = 10
+	walk_outside_combat(1.0, false)
+	if hp <= 10 or hp >= 90:
+		return "standing still did not start recovery"
+	walk_outside_combat(1.5, true)
+	if hp != 90:
+		return "recovery did not fill in about 2.5 seconds: %d" % hp
 	hp = 89
+	regen_from_hp = 89
+	walk_regen = 0.0
 	walk_outside_combat(5.0, true)
 	if hp != 90:
 		return "regen passed full"
@@ -309,6 +308,7 @@ func save_game(position: Vector2, in_fight: bool, combat_state: Dictionary) -> b
 		"mp_max": mp_max,
 		"walk_regen": walk_regen,
 		"hp_fraction": hp_fraction,
+		"regen_from_hp": regen_from_hp,
 		"inventory": inventory.duplicate(true),
 		"zone_id": zone_id,
 		"zone_name": zone_display_name(),
@@ -355,6 +355,7 @@ func _parse_save_dictionary(data: Dictionary) -> bool:
 	mp_max = int(data.get("mp_max", -1))
 	walk_regen = float(data.get("walk_regen", 0.0))
 	hp_fraction = float(data.get("hp_fraction", 0.0))
+	regen_from_hp = int(data.get("regen_from_hp", hp))
 	inventory = (data.get("inventory", []) as Array).duplicate(true)
 	zone_id = str(data.get("zone_id", ZONE_WASTELAND))
 	zone_position = Vector2(float(data.get("position_x", 220.0)), float(data.get("position_y", 560.0)))
@@ -450,8 +451,9 @@ func test_save_roundtrip() -> String:
 	hp_max = 90
 	mp = 12
 	mp_max = 48
-	walk_regen = 12.5
+	walk_regen = 1.0
 	hp_fraction = 0.25
+	regen_from_hp = 44
 	inventory = ["potion"]
 	defeated_foes = ["vermin_1"]
 	zone_position = Vector2(100, 200)
@@ -477,7 +479,7 @@ func test_save_roundtrip() -> String:
 		_restore_runtime(backup)
 		delete_save_at(test_path)
 		return "delete confirmation ignored capitals"
-	if absf(walk_regen - 12.5) > 0.001 or absf(hp_fraction - 0.25) > 0.001:
+	if absf(walk_regen - 1.0) > 0.001 or absf(hp_fraction - 0.25) > 0.001 or regen_from_hp != 44:
 		_restore_runtime(backup)
 		delete_save_at(test_path)
 		return "regen timers mismatched"
@@ -598,6 +600,7 @@ func _snapshot_runtime() -> Dictionary:
 		"mp_max": mp_max,
 		"walk_regen": walk_regen,
 		"hp_fraction": hp_fraction,
+		"regen_from_hp": regen_from_hp,
 		"zone_id": zone_id,
 		"zone_position": zone_position,
 		"defeated_foes": defeated_foes.duplicate(),
@@ -617,6 +620,7 @@ func _restore_runtime(snap: Dictionary) -> void:
 	mp_max = int(snap["mp_max"])
 	walk_regen = float(snap["walk_regen"])
 	hp_fraction = float(snap["hp_fraction"])
+	regen_from_hp = int(snap.get("regen_from_hp", hp))
 	zone_id = str(snap["zone_id"])
 	zone_position = snap["zone_position"]
 	defeated_foes = (snap["defeated_foes"] as Array).duplicate()
