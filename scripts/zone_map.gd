@@ -144,7 +144,7 @@ func _build_legend() -> void:
 	box.add_child(global_button)
 	zone_button = Button.new()
 	zone_button.name = "ZoneMapButton"
-	zone_button.text = "Zone map (M)"
+	zone_button.text = "Zone map (Z)"
 	zone_button.focus_mode = Control.FOCUS_NONE
 	zone_button.pressed.connect(_on_zone_pressed)
 	box.add_child(zone_button)
