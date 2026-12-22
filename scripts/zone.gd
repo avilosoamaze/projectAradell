@@ -716,6 +716,11 @@ func _unhandled_input(event: InputEvent) -> void:
 				return
 			_toggle_zone_map()
 			return
+		if event.keycode == KEY_G:
+			if pause_panel != null and pause_panel.visible:
+				return
+			_toggle_global_map()
+			return
 		if in_fight and pause_panel != null and pause_panel.visible:
 			return
 		if zone_map != null and zone_map.visible:
@@ -1053,6 +1058,24 @@ func _bind_zone_map() -> void:
 	if title == "":
 		title = Game.zone_id
 	zone_map.set_zone(map_texture, map_size, map_cols, map_rows, title)
+	zone_map.set_world(_world_map_entries(), Game.zone_id)
+
+
+func _world_map_entries() -> Array:
+	var entries: Array = []
+	Game._load_zone_data()
+	for zone_key in Game.zones_data.keys():
+		var zone_id := str(zone_key)
+		var path := Game.zone_plate_path(zone_id)
+		var texture: Texture2D = _tex_path(path) if path != "" else null
+		entries.append({
+			"id": zone_id,
+			"name": Game.zone_display_name(zone_id),
+			"texture": texture,
+			"cols": Game.zone_tile_cols(zone_id),
+			"rows": Game.zone_tile_rows(zone_id),
+		})
+	return entries
 
 
 func _toggle_zone_map() -> void:
@@ -1068,6 +1091,28 @@ func _open_zone_map() -> void:
 	if profile_panel != null and profile_panel.visible:
 		_close_profile()
 	_bind_zone_map()
+	zone_map.show_zone_map()
+	if player != null:
+		zone_map.set_player_pos(player.position)
+	zone_map.visible = true
+
+
+func _toggle_global_map() -> void:
+	if zone_map == null:
+		return
+	if zone_map.visible and zone_map.showing_global:
+		_close_zone_map()
+		return
+	_open_global_map()
+
+
+func _open_global_map() -> void:
+	if zone_map == null:
+		return
+	if profile_panel != null and profile_panel.visible:
+		_close_profile()
+	_bind_zone_map()
+	zone_map.show_global_map()
 	if player != null:
 		zone_map.set_player_pos(player.position)
 	zone_map.visible = true

@@ -1,8 +1,18 @@
 extends Control
 
-## Full-zone map overlay. Draws the existing zone plate tiled to the live
-## map size and marks the player's current position on that complete area.
+## Full-zone map overlay. Draws the current zone, a legend, and a global
+## map of every zone. The gold marker is the player's current position.
 
+
+signal global_requested
+signal zone_requested
+
+const GLOBAL_CELLS := {
+	"lantern_city": Vector2i(1, 0),
+	"frostfield": Vector2i(0, 1),
+	"wasteland": Vector2i(1, 1),
+	"jade_forest": Vector2i(2, 1),
+}
 
 var plate: Texture2D
 var map_size := Vector2.ZERO
@@ -10,7 +20,16 @@ var cols := 3
 var rows := 2
 var player_pos := Vector2.ZERO
 var zone_title := ""
+var current_zone_id := ""
 var map_rect := Rect2()
+var showing_global := false
+var world_zones: Array = []
+var legend: PanelContainer
+var legend_zone: Label
+var legend_you: Label
+var legend_zones: Label
+var global_button: Button
+var zone_button: Button
 
 
 func _ready() -> void:
@@ -21,6 +40,7 @@ func _ready() -> void:
 	offset_top = 0.0
 	offset_right = 0.0
 	offset_bottom = 0.0
+	_build_legend()
 
 
 func set_zone(texture: Texture2D, size: Vector2, tile_cols: int, tile_rows: int, title: String) -> void:
@@ -29,6 +49,14 @@ func set_zone(texture: Texture2D, size: Vector2, tile_cols: int, tile_rows: int,
 	cols = maxi(tile_cols, 1)
 	rows = maxi(tile_rows, 1)
 	zone_title = title
+	_refresh_legend()
+	queue_redraw()
+
+
+func set_world(zones: Array, zone_id: String) -> void:
+	world_zones = zones
+	current_zone_id = zone_id
+	_refresh_legend()
 	queue_redraw()
 
 
@@ -39,7 +67,21 @@ func set_player_pos(pos: Vector2) -> void:
 	queue_redraw()
 
 
+func show_zone_map() -> void:
+	showing_global = false
+	_refresh_legend()
+	queue_redraw()
+
+
+func show_global_map() -> void:
+	showing_global = true
+	_refresh_legend()
+	queue_redraw()
+
+
 func marker_position() -> Vector2:
+	if showing_global:
+		return _global_marker_position()
 	_layout_map()
 	if map_size.x <= 0.0 or map_size.y <= 0.0:
 		return map_rect.position
@@ -53,45 +95,165 @@ func _notification(what: int) -> void:
 		queue_redraw()
 
 
+func _build_legend() -> void:
+	legend = PanelContainer.new()
+	legend.name = "MapLegend"
+	legend.position = Vector2(24, 72)
+	legend.size = Vector2(250, 280)
+	legend.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(legend)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	legend.add_child(box)
+	var heading := Label.new()
+	heading.text = "Legend"
+	heading.add_theme_font_size_override("font_size", 20)
+	heading.add_theme_color_override("font_color", Color("f0c36a"))
+	box.add_child(heading)
+	legend_you = Label.new()
+	legend_you.text = "Gold marker: you"
+	box.add_child(legend_you)
+	legend_zone = Label.new()
+	legend_zone.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(legend_zone)
+	legend_zones = Label.new()
+	legend_zones.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(legend_zones)
+	global_button = Button.new()
+	global_button.name = "GlobalMapButton"
+	global_button.text = "Global map (G)"
+	global_button.focus_mode = Control.FOCUS_NONE
+	global_button.pressed.connect(_on_global_pressed)
+	box.add_child(global_button)
+	zone_button = Button.new()
+	zone_button.name = "ZoneMapButton"
+	zone_button.text = "Zone map (M)"
+	zone_button.focus_mode = Control.FOCUS_NONE
+	zone_button.pressed.connect(_on_zone_pressed)
+	box.add_child(zone_button)
+	_refresh_legend()
+
+
+func _refresh_legend() -> void:
+	if legend_zone != null:
+		legend_zone.text = "Current zone: %s" % (zone_title if zone_title != "" else current_zone_id)
+	if legend_zones != null:
+		var names: PackedStringArray = []
+		for entry in world_zones:
+			if entry is Dictionary:
+				names.append(str(entry.get("name", entry.get("id", ""))))
+		legend_zones.text = "Zones: %s" % ", ".join(names)
+	if global_button != null:
+		global_button.visible = not showing_global
+	if zone_button != null:
+		zone_button.visible = showing_global
+
+
+func _on_global_pressed() -> void:
+	show_global_map()
+	global_requested.emit()
+
+
+func _on_zone_pressed() -> void:
+	show_zone_map()
+	zone_requested.emit()
+
+
 func _draw() -> void:
-	_layout_map()
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.03, 0.03, 0.78), true)
-	var frame := map_rect.grow(10.0)
-	draw_rect(frame, Color("3a241c"), true)
-	draw_rect(frame, Color("c48a3a"), false, 4.0)
-	if plate != null and map_rect.size.x > 0.0 and map_rect.size.y > 0.0:
-		var plate_size := Vector2(plate.get_width(), plate.get_height())
-		var scale := Vector2(map_rect.size.x / maxf(map_size.x, 1.0), map_rect.size.y / maxf(map_size.y, 1.0))
-		for y in rows:
-			for x in cols:
-				var dest := Rect2(
-					map_rect.position + Vector2(float(x) * plate_size.x, float(y) * plate_size.y) * scale,
-					plate_size * scale
-				)
-				draw_texture_rect(plate, dest, false)
-	var mark := marker_position()
-	draw_circle(mark, 9.0, Color(0.08, 0.05, 0.04, 0.9))
-	draw_circle(mark, 6.0, Color("f0c36a"))
-	draw_circle(mark, 2.5, Color("fff4dc"))
+	if showing_global:
+		_draw_global()
+	else:
+		_draw_zone()
 	var font: Font = get_theme_default_font()
 	if font == null:
 		font = ThemeDB.fallback_font
 	var font_size := 18
-	var title := "%s  ·  complete zone" % zone_title
+	var title := "All zones" if showing_global else "%s  ·  complete zone" % zone_title
 	var title_size := font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
 	draw_string(font, Vector2((size.x - title_size.x) * 0.5, 42.0), title, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color("f0c36a"))
-	var hint := "M closes the map"
+	var hint := "G global map. M closes the map" if not showing_global else "M closes the map. Zone map returns to this zone."
 	var hint_size := font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 16)
 	draw_string(font, Vector2((size.x - hint_size.x) * 0.5, size.y - 28.0), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("f4e2c4"))
+
+
+func _draw_zone() -> void:
+	_layout_map()
+	var frame := map_rect.grow(10.0)
+	draw_rect(frame, Color("3a241c"), true)
+	draw_rect(frame, Color("c48a3a"), false, 4.0)
+	if plate != null and map_rect.size.x > 0.0 and map_rect.size.y > 0.0:
+		_draw_tiled(plate, cols, rows, map_size, map_rect)
+	_draw_marker(marker_position())
+
+
+func _draw_global() -> void:
+	_layout_map()
+	var origin := map_rect.position
+	var cell := Vector2(map_rect.size.x / 3.0, map_rect.size.y / 2.0)
+	for entry in world_zones:
+		if not entry is Dictionary:
+			continue
+		var zone_id := str(entry.get("id", ""))
+		var grid: Vector2i = GLOBAL_CELLS.get(zone_id, Vector2i(-1, -1))
+		if grid.x < 0:
+			continue
+		var rect := Rect2(origin + Vector2(float(grid.x) * cell.x, float(grid.y) * cell.y), cell).grow(-6.0)
+		draw_rect(rect.grow(4.0), Color("3a241c"), true)
+		draw_rect(rect.grow(4.0), Color("c48a3a"), false, 3.0)
+		var texture: Texture2D = entry.get("texture", null)
+		var zone_cols := maxi(int(entry.get("cols", 3)), 1)
+		var zone_rows := maxi(int(entry.get("rows", 2)), 1)
+		var zone_size := Vector2.ZERO
+		if texture != null:
+			zone_size = Vector2(texture.get_width() * zone_cols, texture.get_height() * zone_rows)
+			_draw_tiled(texture, zone_cols, zone_rows, zone_size, rect)
+		var font: Font = get_theme_default_font()
+		if font == null:
+			font = ThemeDB.fallback_font
+		draw_string(font, rect.position + Vector2(8, 18), str(entry.get("name", zone_id)), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("fff4dc"))
+	_draw_marker(_global_marker_position())
+
+
+func _draw_tiled(texture: Texture2D, tile_cols: int, tile_rows: int, zone_size: Vector2, dest: Rect2) -> void:
+	var plate_size := Vector2(texture.get_width(), texture.get_height())
+	var scale := Vector2(dest.size.x / maxf(zone_size.x, 1.0), dest.size.y / maxf(zone_size.y, 1.0))
+	for y in tile_rows:
+		for x in tile_cols:
+			var tile := Rect2(
+				dest.position + Vector2(float(x) * plate_size.x, float(y) * plate_size.y) * scale,
+				plate_size * scale
+			)
+			draw_texture_rect(texture, tile, false)
+
+
+func _draw_marker(mark: Vector2) -> void:
+	draw_circle(mark, 9.0, Color(0.08, 0.05, 0.04, 0.9))
+	draw_circle(mark, 6.0, Color("f0c36a"))
+	draw_circle(mark, 2.5, Color("fff4dc"))
+
+
+func _global_marker_position() -> Vector2:
+	_layout_map()
+	var grid: Vector2i = GLOBAL_CELLS.get(current_zone_id, Vector2i(1, 1))
+	var cell := Vector2(map_rect.size.x / 3.0, map_rect.size.y / 2.0)
+	var rect := Rect2(map_rect.position + Vector2(float(grid.x) * cell.x, float(grid.y) * cell.y), cell).grow(-6.0)
+	var nx := 0.5
+	var ny := 0.5
+	if map_size.x > 0.0 and map_size.y > 0.0:
+		nx = clampf(player_pos.x / map_size.x, 0.0, 1.0)
+		ny = clampf(player_pos.y / map_size.y, 0.0, 1.0)
+	return rect.position + Vector2(nx * rect.size.x, ny * rect.size.y)
 
 
 func _layout_map() -> void:
 	var top := 64.0
 	var bottom := 56.0
-	var side := 48.0
-	var avail := Vector2(maxf(size.x - side * 2.0, 1.0), maxf(size.y - top - bottom, 1.0))
-	var aspect := 1.0
-	if map_size.y > 0.0:
+	var left := 290.0
+	var right := 36.0
+	var avail := Vector2(maxf(size.x - left - right, 1.0), maxf(size.y - top - bottom, 1.0))
+	var aspect := 1.5
+	if not showing_global and map_size.y > 0.0:
 		aspect = map_size.x / map_size.y
 	var fitted := avail
 	if avail.x / maxf(avail.y, 1.0) > aspect:
@@ -99,6 +261,6 @@ func _layout_map() -> void:
 	else:
 		fitted.y = avail.x / maxf(aspect, 0.0001)
 	map_rect = Rect2(
-		Vector2((size.x - fitted.x) * 0.5, top + (avail.y - fitted.y) * 0.5),
+		Vector2(left + (avail.x - fitted.x) * 0.5, top + (avail.y - fitted.y) * 0.5),
 		fitted
 	)
