@@ -1,0 +1,5 @@
+Version 1.6
+
+- This version starts from version 1.5 commit 6277ddc1e06549748f7533ee6edf6eeb78683045.
+- The title screen has a mute toggle under Hot reload preview. The button says Mute while title music can play, and Unmute while it is muted.
+- Mute uses the shared Music bus already used by title, wasteland, and battle music. Game.mute_music() sets the saved music volume to 0. Unmute restores the volume from before that mute, or 100 if there was none. Starting New Game, Continue, or Hot reload preview keeps that mute state.

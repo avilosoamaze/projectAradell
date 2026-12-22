@@ -10,6 +10,8 @@ var _leaving := false
 var title_music: AudioStreamPlayer
 var title_fade: Tween
 var title_token := 0
+var mute_btn: Button
+var _music_volume_before_mute := 100
 
 
 func _ready() -> void:
@@ -104,6 +106,16 @@ func _ready() -> void:
 	hot_reload.mouse_filter = Control.MOUSE_FILTER_STOP
 	hot_reload.pressed.connect(_open_hot_reload_preview)
 	column.add_child(hot_reload)
+
+	mute_btn = Button.new()
+	mute_btn.name = "MuteMusic"
+	mute_btn.custom_minimum_size = Vector2(320, 64)
+	mute_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	mute_btn.focus_mode = Control.FOCUS_ALL
+	mute_btn.mouse_filter = Control.MOUSE_FILTER_STOP
+	mute_btn.pressed.connect(_toggle_title_mute)
+	column.add_child(mute_btn)
+	_refresh_mute_button()
 
 	var note := Label.new()
 	note.text = "Godot 4.8 stable  ·  one screen is not the whole zone"
@@ -205,3 +217,25 @@ func _continue_game() -> void:
 	if _leaving:
 		return
 	_leave_title("res://scenes/character_select.tscn")
+
+
+func _title_music_muted() -> bool:
+	return Game.get_music_volume() <= 0
+
+
+func _refresh_mute_button() -> void:
+	if mute_btn == null:
+		return
+	mute_btn.text = "Unmute" if _title_music_muted() else "Mute"
+
+
+func _toggle_title_mute() -> void:
+	if _title_music_muted():
+		var restore := _music_volume_before_mute
+		if restore <= 0:
+			restore = 100
+		Game.set_music_volume(restore)
+	else:
+		_music_volume_before_mute = Game.get_music_volume()
+		Game.mute_music()
+	_refresh_mute_button()
