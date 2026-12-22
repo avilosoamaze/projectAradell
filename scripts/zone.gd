@@ -719,7 +719,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.keycode == KEY_Z and zone_map != null and zone_map.visible:
 			if pause_panel != null and pause_panel.visible:
 				return
-			if not zone_map.showing_global:
+			if zone_map.showing_global:
+				_open_zone_map()
+			else:
 				_open_global_map()
 			return
 		if in_fight and pause_panel != null and pause_panel.visible:
@@ -1069,12 +1071,14 @@ func _world_map_entries() -> Array:
 		var zone_id := str(zone_key)
 		var path := Game.zone_plate_path(zone_id)
 		var texture: Texture2D = _tex_path(path) if path != "" else null
+		var record := Game.zone_record(zone_id)
 		entries.append({
 			"id": zone_id,
 			"name": Game.zone_display_name(zone_id),
 			"texture": texture,
 			"cols": Game.zone_tile_cols(zone_id),
 			"rows": Game.zone_tile_rows(zone_id),
+			"exits": record.get("exits", {}),
 		})
 	return entries
 

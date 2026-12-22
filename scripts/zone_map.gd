@@ -27,7 +27,7 @@ var world_zones: Array = []
 var legend: PanelContainer
 var legend_zone: Label
 var legend_you: Label
-var legend_zones: Label
+var legend_zones: OptionButton
 var global_button: Button
 var zone_button: Button
 
@@ -116,8 +116,11 @@ func _build_legend() -> void:
 	legend_zone = Label.new()
 	legend_zone.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(legend_zone)
-	legend_zones = Label.new()
-	legend_zones.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	legend_zones = OptionButton.new()
+	legend_zones.name = "ZoneDropdown"
+	legend_zones.focus_mode = Control.FOCUS_NONE
+	legend_zones.fit_to_longest_item = false
+	_style_zone_dropdown()
 	box.add_child(legend_zones)
 	global_button = Button.new()
 	global_button.name = "GlobalMapButton"
@@ -138,15 +141,92 @@ func _refresh_legend() -> void:
 	if legend_zone != null:
 		legend_zone.text = "Current zone: %s" % (zone_title if zone_title != "" else current_zone_id)
 	if legend_zones != null:
-		var names: PackedStringArray = []
-		for entry in world_zones:
-			if entry is Dictionary:
-				names.append(str(entry.get("name", entry.get("id", ""))))
-		legend_zones.text = "Zones: %s" % ", ".join(names)
+		_refresh_zone_dropdown()
 	if global_button != null:
 		global_button.visible = not showing_global
 	if zone_button != null:
 		zone_button.visible = showing_global
+
+
+func _style_zone_dropdown() -> void:
+	if legend_zones == null:
+		return
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = Color("3a241c")
+	normal.border_color = Color("c48a3a")
+	normal.set_border_width_all(2)
+	normal.set_content_margin_all(6)
+	var hover := normal.duplicate()
+	hover.bg_color = Color("5a3424")
+	legend_zones.add_theme_stylebox_override("normal", normal)
+	legend_zones.add_theme_stylebox_override("hover", hover)
+	legend_zones.add_theme_stylebox_override("pressed", hover)
+	legend_zones.add_theme_stylebox_override("focus", hover)
+	legend_zones.add_theme_color_override("font_color", Color("f4e2c4"))
+	legend_zones.add_theme_color_override("font_hover_color", Color("fff4dc"))
+	legend_zones.add_theme_color_override("font_pressed_color", Color("fff4dc"))
+	legend_zones.add_theme_font_size_override("font_size", 16)
+
+
+func _refresh_zone_dropdown() -> void:
+	if legend_zones == null:
+		return
+	legend_zones.clear()
+	var current_name := zone_title if zone_title != "" else current_zone_id
+	if current_name == "":
+		current_name = _zone_name_for(current_zone_id)
+	legend_zones.add_item(current_name)
+	legend_zones.set_item_metadata(0, current_zone_id)
+	for nearby_id in _nearby_zone_ids():
+		legend_zones.add_item(_zone_name_for(nearby_id))
+		legend_zones.set_item_metadata(legend_zones.item_count - 1, nearby_id)
+	legend_zones.select(0)
+
+
+func _nearby_zone_ids() -> PackedStringArray:
+	var nearby: PackedStringArray = []
+	var seen := {}
+	var current_entry := _world_entry(current_zone_id)
+	var exits = current_entry.get("exits", {})
+	if exits is Dictionary:
+		for edge in exits.keys():
+			var dest = exits[edge]
+			var dest_id := ""
+			if dest is Dictionary:
+				dest_id = str(dest.get("zone", ""))
+			else:
+				dest_id = str(dest)
+			if dest_id == "" or dest_id == current_zone_id or seen.has(dest_id):
+				continue
+			seen[dest_id] = true
+			nearby.append(dest_id)
+	if nearby.is_empty():
+		for entry in world_zones:
+			if not entry is Dictionary:
+				continue
+			var zone_id := str(entry.get("id", ""))
+			if zone_id == "" or zone_id == current_zone_id or seen.has(zone_id):
+				continue
+			seen[zone_id] = true
+			nearby.append(zone_id)
+	return nearby
+
+
+func _world_entry(zone_id: String) -> Dictionary:
+	for entry in world_zones:
+		if entry is Dictionary and str(entry.get("id", "")) == zone_id:
+			return entry
+	return {}
+
+
+func _zone_name_for(zone_id: String) -> String:
+	var entry := _world_entry(zone_id)
+	var named := str(entry.get("name", ""))
+	if named != "":
+		return named
+	if zone_id != "":
+		return zone_id
+	return zone_title
 
 
 func _on_global_pressed() -> void:
@@ -172,7 +252,7 @@ func _draw() -> void:
 	var title := "All zones" if showing_global else "%s  ·  complete zone" % zone_title
 	var title_size := font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
 	draw_string(font, Vector2((size.x - title_size.x) * 0.5, 42.0), title, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color("f0c36a"))
-	var hint := "Z global map. M closes the map" if not showing_global else "M closes the map. Zone map returns to this zone."
+	var hint := "Z global map. M closes the map" if not showing_global else "Z zone map. M closes the map. Zone map returns to this zone."
 	var hint_size := font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 16)
 	draw_string(font, Vector2((size.x - hint_size.x) * 0.5, size.y - 28.0), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("f4e2c4"))
 
