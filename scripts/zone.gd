@@ -1827,15 +1827,23 @@ func _fade_battle_out() -> void:
 	)
 
 
+func _field_theme_path() -> String:
+	var path := Game.zone_music_path()
+	if path == "":
+		return FIELD_THEME
+	return path
+
+
 func _prepare_field_music() -> void:
 	field_music = AudioStreamPlayer.new()
 	field_music.name = "FieldTheme"
 	add_child(field_music)
 	Game.wire_music_player(field_music)
-	if not FileAccess.file_exists(FIELD_THEME):
-		push_error("Field theme is missing at %s" % FIELD_THEME)
+	var theme_path := _field_theme_path()
+	if not FileAccess.file_exists(theme_path):
+		push_error("Field theme is missing at %s" % theme_path)
 		return
-	var bytes := FileAccess.get_file_as_bytes(FIELD_THEME)
+	var bytes := FileAccess.get_file_as_bytes(theme_path)
 	var stream := AudioStreamOggVorbis.load_from_buffer(bytes)
 	if stream == null:
 		push_error("Could not read the field theme")
