@@ -21,3 +21,4 @@ Battle menu, mute, recovery, zones, map, and profile
 - Version 1 combat rules are unchanged. Walk sprites and the open play-test are unchanged.
 - The pause menu has a Profile option. It opens the existing character profile and hides the pause menu while that profile is open. Escape returns to the pause menu. Closing that profile with Close closes the pause menu as well, instead of returning to the pause menu. The profile button on the field still opens the same profile.
 - C toggles that profile. Pressing C opens it, and pressing C again closes it. C was unused before this change.
+- When the new character screen opens, the name field is focused and filled with Fire Mage. The suggestion stays selected so the player can type a different name immediately.

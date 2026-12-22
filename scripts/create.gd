@@ -44,7 +44,7 @@ func _ready() -> void:
 	name_row.add_child(name_label)
 	var name_edit := LineEdit.new()
 	name_edit.name = "NameEdit"
-	name_edit.text = "Wanderer"
+	name_edit.text = "Fire Mage"
 	name_edit.custom_minimum_size = Vector2(360, 40)
 	name_edit.max_length = 16
 	UiThemeScript.apply_name_font(name_edit)
@@ -72,6 +72,9 @@ func _ready() -> void:
 	begin.custom_minimum_size = Vector2(0, 56)
 	begin.pressed.connect(_begin)
 	root.add_child(begin)
+
+	name_edit.grab_focus()
+	name_edit.select_all()
 
 	if Game.demo:
 		await get_tree().create_timer(0.35).timeout
