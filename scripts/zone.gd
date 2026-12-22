@@ -85,25 +85,42 @@ func _ready() -> void:
 
 
 func _build_map() -> void:
-	map_texture = Game.load_texture("res://art/map/wasteland-zone.png")
-	var ground: Texture2D = map_texture
-	var plate := Vector2(ground.get_width(), ground.get_height())
-	map_cols = 3
-	map_rows = 2
+	var record := Game.zone_record()
+	var plate_path := Game.zone_plate_path()
+	if plate_path == "" and Game.zone_id == ZONE_ID:
+		plate_path = "res://art/map/wasteland-zone.png"
+	map_texture = Game.load_texture(plate_path) if plate_path != "" else null
+	var plate := Vector2(1152, 864)
+	if map_texture != null:
+		plate = Vector2(map_texture.get_width(), map_texture.get_height())
+	if record.has("cols"):
+		map_cols = Game.zone_tile_cols()
+	elif Game.zone_id == ZONE_ID:
+		map_cols = 3
+	else:
+		map_cols = 1
+	if record.has("rows"):
+		map_rows = Game.zone_tile_rows()
+	elif Game.zone_id == ZONE_ID:
+		map_rows = 2
+	else:
+		map_rows = 1
 	var cols := map_cols
 	var rows := map_rows
 	map_size = Vector2(plate.x * cols, plate.y * rows)
+	var ground: Texture2D = map_texture
 	var tiles := Node2D.new()
 	tiles.name = "Ground"
 	add_child(tiles)
-	for y in rows:
-		for x in cols:
-			var sprite := Sprite2D.new()
-			sprite.texture = ground
-			sprite.centered = false
-			sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			sprite.position = Vector2(x * plate.x, y * plate.y)
-			tiles.add_child(sprite)
+	if ground != null:
+		for y in rows:
+			for x in cols:
+				var sprite := Sprite2D.new()
+				sprite.texture = ground
+				sprite.centered = false
+				sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+				sprite.position = Vector2(x * plate.x, y * plate.y)
+				tiles.add_child(sprite)
 	var world := Node2D.new()
 	world.name = "Actors"
 	world.y_sort_enabled = true
@@ -998,7 +1015,16 @@ func _build_zone_map(root: Control) -> void:
 	zone_map.name = "ZoneMap"
 	zone_map.visible = false
 	root.add_child(zone_map)
-	zone_map.set_zone(map_texture, map_size, map_cols, map_rows, Game.zone_display_name())
+	_bind_zone_map()
+
+
+func _bind_zone_map() -> void:
+	if zone_map == null:
+		return
+	var title := Game.zone_display_name()
+	if title == "":
+		title = Game.zone_id
+	zone_map.set_zone(map_texture, map_size, map_cols, map_rows, title)
 
 
 func _toggle_zone_map() -> void:
@@ -1013,7 +1039,7 @@ func _open_zone_map() -> void:
 		return
 	if profile_panel != null and profile_panel.visible:
 		_close_profile()
-	zone_map.set_zone(map_texture, map_size, map_cols, map_rows, Game.zone_display_name())
+	_bind_zone_map()
 	if player != null:
 		zone_map.set_player_pos(player.position)
 	zone_map.visible = true

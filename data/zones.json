@@ -1,5 +1,8 @@
 {
   "wasteland": {
-    "name": "Wasteland"
+    "name": "Wasteland",
+    "plate": "res://art/map/wasteland-zone.png",
+    "cols": 3,
+    "rows": 2
   }
 }

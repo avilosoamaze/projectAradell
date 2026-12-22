@@ -9,7 +9,7 @@ var map_size := Vector2.ZERO
 var cols := 3
 var rows := 2
 var player_pos := Vector2.ZERO
-var zone_title := "Wasteland"
+var zone_title := ""
 var map_rect := Rect2()
 
 
@@ -28,7 +28,7 @@ func set_zone(texture: Texture2D, size: Vector2, tile_cols: int, tile_rows: int,
 	map_size = size
 	cols = maxi(tile_cols, 1)
 	rows = maxi(tile_rows, 1)
-	zone_title = title if title != "" else "Wasteland"
+	zone_title = title
 	queue_redraw()
 
 
