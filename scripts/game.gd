@@ -31,6 +31,11 @@ var mp_max := -1
 var level := 1
 ## Progress toward the next level. The profile bar reads this.
 var xp := 0
+## Currency total for the active character.
+var gold := 0
+## Seconds spent in the wasteland with this character loaded.
+var play_time_sec := 0.0
+var _play_time_saved_floor := 0
 ## Seconds spent recovering outside combat since the last fight ended.
 var walk_regen := 0.0
 var hp_fraction := 0.0
@@ -144,15 +149,21 @@ func bind_class_mp() -> void:
 
 func note_hp(current: int, maximum: int) -> void:
 	hp_max = maxi(maximum, 1)
+	var before := hp
 	hp = clampi(current, 0, hp_max)
 	walk_regen = 0.0
 	hp_fraction = 0.0
 	regen_from_hp = hp
+	if hp != before:
+		request_immediate_save()
 
 
 func note_mp(current: int, maximum: int) -> void:
 	mp_max = maxi(maximum, 1)
+	var before := mp
 	mp = clampi(current, 0, mp_max)
+	if mp != before:
+		request_immediate_save()
 
 
 ## XP to the next level is 100 times (level + 5) squared.
@@ -170,10 +181,41 @@ func xp_for_on_level_fight(fight_level: int) -> int:
 func grant_xp(amount: int) -> void:
 	if amount <= 0:
 		return
+	var before_level := level
 	xp += amount
 	while xp >= xp_to_next_level():
 		xp -= xp_to_next_level()
 		level += 1
+	if level != before_level or amount > 0:
+		request_immediate_save()
+
+
+func add_play_time(delta: float) -> void:
+	if class_id == "" or delta <= 0.0:
+		return
+	play_time_sec += delta
+	var whole := int(play_time_sec)
+	if whole > _play_time_saved_floor:
+		_play_time_saved_floor = whole
+		request_immediate_save()
+
+
+func adjust_gold(delta: int) -> void:
+	if delta == 0:
+		return
+	gold = maxi(0, gold + delta)
+	request_immediate_save()
+
+
+func request_immediate_save() -> void:
+	if class_id == "":
+		return
+	var tree := get_tree()
+	if tree == null:
+		return
+	var zone = tree.current_scene
+	if zone != null and zone.has_method("write_save"):
+		zone.call("write_save")
 
 
 func reset_run() -> void:
@@ -182,6 +224,9 @@ func reset_run() -> void:
 	inventory = []
 	level = 1
 	xp = 0
+	gold = 0
+	play_time_sec = 0.0
+	_play_time_saved_floor = 0
 	active_save_path = ""
 	clear_hp()
 
@@ -210,10 +255,13 @@ func walk_outside_combat(delta: float, _moving: bool = true) -> void:
 	var span := maxf(POST_BATTLE_REGEN_SECONDS, 0.001)
 	var t := clampf(walk_regen / span, 0.0, 1.0)
 	var filled := int(round(lerpf(float(regen_from_hp), float(hp_max), t)))
+	var before := hp
 	hp = clampi(filled, 0, hp_max)
 	if t >= 1.0:
 		hp = hp_max
 		hp_fraction = 0.0
+	if hp != before:
+		request_immediate_save()
 
 
 func test_walk_regen() -> String:
@@ -336,6 +384,8 @@ func save_game(position: Vector2, in_fight: bool, combat_state: Dictionary) -> b
 		"class_id": class_id,
 		"level": level,
 		"xp": xp,
+		"gold": gold,
+		"play_time_sec": play_time_sec,
 		"hp": hp,
 		"hp_max": hp_max,
 		"mp": mp,
@@ -383,6 +433,9 @@ func _parse_save_dictionary(data: Dictionary) -> bool:
 	class_id = cid
 	level = maxi(int(data.get("level", 1)), 1)
 	xp = maxi(int(data.get("xp", 0)), 0)
+	gold = maxi(int(data.get("gold", 0)), 0)
+	play_time_sec = maxf(float(data.get("play_time_sec", 0.0)), 0.0)
+	_play_time_saved_floor = int(play_time_sec)
 	hp = int(data.get("hp", -1))
 	hp_max = int(data.get("hp_max", -1))
 	mp = int(data.get("mp", -1))
@@ -481,6 +534,8 @@ func test_save_roundtrip() -> String:
 	hero_name = "Tester"
 	level = 1
 	xp = 17
+	gold = 3
+	play_time_sec = 125.5
 	hp = 44
 	hp_max = 90
 	mp = 12
@@ -501,7 +556,11 @@ func test_save_roundtrip() -> String:
 		_restore_runtime(backup)
 		delete_save_at(test_path)
 		return "could not read save"
-	if hero_name != "Tester" or class_id != "fire_mage" or hp != 44 or mp != 12 or xp != 17:
+	if hero_name != "Tester" or class_id != "fire_mage" or hp != 44 or mp != 12 or xp != 17 or gold != 3:
+		_restore_runtime(backup)
+		delete_save_at(test_path)
+		return "fields mismatched after load"
+	if absf(play_time_sec - 125.5) > 0.01:
 		_restore_runtime(backup)
 		delete_save_at(test_path)
 		return "fields mismatched after load"
@@ -628,6 +687,8 @@ func _snapshot_runtime() -> Dictionary:
 		"inventory": inventory.duplicate(true),
 		"level": level,
 		"xp": xp,
+		"gold": gold,
+		"play_time_sec": play_time_sec,
 		"hp": hp,
 		"hp_max": hp_max,
 		"mp": mp,
@@ -648,6 +709,9 @@ func _restore_runtime(snap: Dictionary) -> void:
 	inventory = (snap["inventory"] as Array).duplicate(true)
 	level = int(snap["level"])
 	xp = int(snap.get("xp", 0))
+	gold = int(snap.get("gold", 0))
+	play_time_sec = float(snap.get("play_time_sec", 0.0))
+	_play_time_saved_floor = int(play_time_sec)
 	hp = int(snap["hp"])
 	hp_max = int(snap["hp_max"])
 	mp = int(snap["mp"])

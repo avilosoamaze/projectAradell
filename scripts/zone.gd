@@ -39,9 +39,6 @@ var pause_page_graphics: VBoxContainer
 var pause_page_sound: VBoxContainer
 var pause_subpage := "main"
 const SAVE_EXIT_TITLE_LABEL := "Save and exit to title screen"
-## Writes the active save on a timer so a crash mid-session keeps recent progress.
-const AUTOSAVE_INTERVAL_SEC := 2.0
-var _autosave_elapsed := 0.0
 var music_volume_slider: HSlider
 var banner_token := 0
 var fight_panel: PanelContainer
@@ -165,23 +162,6 @@ func write_save() -> bool:
 	return Game.save_game(player.position, in_fight, state)
 
 
-func _autosave_tick(delta: float) -> void:
-	if Game.class_id == "" or player == null or zone_changing or Game.demo or Game.anim_preview:
-		return
-	_autosave_elapsed += delta
-	if _autosave_elapsed < AUTOSAVE_INTERVAL_SEC:
-		return
-	_autosave_elapsed = 0.0
-	write_save()
-
-
-func _autosave_now() -> void:
-	if Game.class_id == "" or player == null:
-		return
-	write_save()
-	_autosave_elapsed = 0.0
-
-
 func _save_and_exit_to_title() -> void:
 	if not write_save():
 		push_error("Save failed before exit to title.")
@@ -240,7 +220,7 @@ func _enter_zone(exit: Dictionary) -> void:
 		y = map_size.y - 64.0
 	Game.zone_id = dest
 	Game.zone_position = Vector2(x, y)
-	_autosave_now()
+	write_save()
 	get_tree().change_scene_to_file("res://scenes/zone.tscn")
 
 
@@ -622,6 +602,7 @@ func _build_ui() -> void:
 
 
 func _process(delta: float) -> void:
+	_tick_play_time(delta)
 	_refresh_profile_xp_if_open()
 	_refresh_zone_map()
 	if in_fight:
@@ -633,13 +614,17 @@ func _process(delta: float) -> void:
 		_bob(false)
 		_tick_poses()
 		_tick_status()
-		_autosave_tick(delta)
 		return
 	_move(delta)
 	Game.walk_outside_combat(delta, true)
 	_tick_poses()
 	_tick_status()
-	_autosave_tick(delta)
+
+
+func _tick_play_time(delta: float) -> void:
+	if Game.class_id == "" or Game.demo or Game.anim_preview or zone_changing:
+		return
+	Game.add_play_time(delta)
 
 
 func _move(delta: float) -> void:
@@ -666,6 +651,7 @@ func _move(delta: float) -> void:
 			return
 		player.position.x = clampf(player.position.x, 24, map_size.x - 24)
 		player.position.y = clampf(player.position.y, 48, map_size.y - 24)
+		write_save()
 		var body: Sprite2D = player.get_node("Body")
 		var facing := Vector2(x, y)
 		# The four diagonals use the walk-sheet rows when that class has a new
@@ -1017,6 +1003,16 @@ func _play(events: Array) -> void:
 		_refresh_gauges()
 		if mode == "wait_gauge" and str(state.get("waiting_on", "")) == "hero" and str(state.get("phase", "")) == "fight":
 			_open_abilities()
+	_save_after_events(events)
+
+
+func _save_after_events(events: Array) -> void:
+	if events.is_empty():
+		return
+	for event in events:
+		if str((event as Dictionary).get("type", "")) != "log":
+			write_save()
+			return
 
 
 func _end_fight(kind: String) -> void:
@@ -1040,7 +1036,7 @@ func _end_fight(kind: String) -> void:
 	fight_panel.visible = false
 	if is_instance_valid(foe):
 		foe.modulate = Color(1, 1, 1)
-	_autosave_now()
+	write_save()
 
 
 func _show_result(text: String) -> void:
@@ -1075,7 +1071,7 @@ func _remove_dead_rat() -> void:
 	field_foes.erase(foe)
 	actors.erase(rat_id)
 	foe.queue_free()
-	_autosave_now()
+	write_save()
 
 
 func _build_zone_map(root: Control) -> void:
