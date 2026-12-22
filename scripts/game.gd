@@ -98,6 +98,14 @@ func zone_plate_path(id: String = "") -> String:
 	return str(record.get("map", "")).strip_edges()
 
 
+## Field theme for a zone. Missing records keep the wasteland walking theme.
+func zone_music_path(id: String = "") -> String:
+	var music := str(zone_record(id).get("music", "")).strip_edges()
+	if music != "":
+		return music
+	return "res://audio/wasteland-field.ogg"
+
+
 func zone_tile_cols(id: String = "") -> int:
 	return maxi(int(zone_record(id).get("cols", 3)), 1)
 

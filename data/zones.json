@@ -3,6 +3,7 @@
     "name": "Wasteland",
     "hint": "Barren Wasteland",
     "map": "res://art/map/wasteland-zone.png",
+    "music": "res://audio/wasteland-field.ogg",
     "exits": {
       "left": {
         "zone": "frostfield",
@@ -111,6 +112,7 @@
     "name": "Frostfield",
     "hint": "Frostfield",
     "map": "res://art/map/frostfield-zone.png",
+    "music": "res://audio/frostfield-field.ogg",
     "exits": {
       "right": {
         "zone": "wasteland",
@@ -219,6 +221,7 @@
     "name": "Jade Forest",
     "hint": "Jade Forest",
     "map": "res://art/map/jade-forest-zone.png",
+    "music": "res://audio/jade-forest-field.ogg",
     "exits": {
       "left": {
         "zone": "wasteland",
@@ -323,6 +326,7 @@
     "name": "Lantern City",
     "hint": "Lantern City",
     "map": "res://art/map/lantern-city-zone.png",
+    "music": "res://audio/lantern-city-field.ogg",
     "exits": {
       "bottom": {
         "zone": "wasteland",
