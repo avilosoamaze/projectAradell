@@ -80,6 +80,32 @@ func zone_display_name(id: String = "") -> String:
 	return str((zones_data[key] as Dictionary).get("name", ""))
 
 
+## The current zone record from data/zones.json. Empty when that id is missing.
+func zone_record(id: String = "") -> Dictionary:
+	_load_zone_data()
+	var key := zone_id if id == "" else id
+	if not zones_data.has(key) or not zones_data[key] is Dictionary:
+		return {}
+	return zones_data[key]
+
+
+## Existing plate path for a zone. Records may store it as plate or map.
+func zone_plate_path(id: String = "") -> String:
+	var record := zone_record(id)
+	var plate := str(record.get("plate", "")).strip_edges()
+	if plate != "":
+		return plate
+	return str(record.get("map", "")).strip_edges()
+
+
+func zone_tile_cols(id: String = "") -> int:
+	return maxi(int(zone_record(id).get("cols", 3)), 1)
+
+
+func zone_tile_rows(id: String = "") -> int:
+	return maxi(int(zone_record(id).get("rows", 2)), 1)
+
+
 ## Name the select screen can show. A save written before zone names still resolves from the zone id.
 func zone_name_for_save(data: Dictionary) -> String:
 	var stored := str(data.get("zone_name", "")).strip_edges()

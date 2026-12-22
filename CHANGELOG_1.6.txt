@@ -1,5 +1,5 @@
 Version 1.6
-Battle menu and title mute
+Battle menu, mute, recovery, zones, and map
 
 - This version starts from version 1.5 commit 6277ddc1e06549748f7533ee6edf6eeb78683045.
 - Run is no longer on the battle menu while the active-time gauge is still charging. While the gauge fills, the menu stays empty and the summary says the gauge is filling.
@@ -8,6 +8,6 @@ Battle menu and title mute
 - The title screen has a mute toggle under Hot reload preview. The button says Mute while title music can play, and Unmute while it is muted.
 - Mute uses the shared Music bus already used by title, wasteland, and battle music. Game.mute_music() sets the saved music volume to 0. Unmute restores the volume from before that mute, or 100 if there was none. Starting New Game, Continue, or Hot reload preview keeps that mute state.
 - After a fight, HP used to wait through about 60 seconds of walking, then recover at about 1 HP per second. Winning or running away now restores the health bar to full over about 2.5 seconds, including while standing still. Combat itself is unchanged.
-- Version 1 combat rules are unchanged. Walk sprites and the open play-test are unchanged.
 - Three test zones sit beside the Wasteland: Frostfield, Jade Forest, and Lantern City. Walking off a Wasteland edge enters one of them. Frostfield is reached from both the left edge and the bottom edge. Each new zone has a return edge to the Wasteland, and the new zones also connect to each other.
-- M opens a map of the current zone. It draws that zone's full area and marks the player's position. The wasteland M-key map from the other worker was not on this branch, so this map hook covers the Wasteland and the three new zones until that map lands.
+- M opens a map of the complete zone the player is in. The map reads that zone's own data for the Wasteland, Frostfield, Jade Forest, and Lantern City. A gold marker shows the player's current position on that full area. M again closes the map. Escape also closes it. Camera zoom is unchanged.
+- Version 1 combat rules are unchanged. Walk sprites and the open play-test are unchanged.

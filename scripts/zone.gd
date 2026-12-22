@@ -2,6 +2,7 @@ extends Node2D
 
 const RulesScript = preload("res://scripts/sim/rules.gd")
 const BattleMenu = preload("res://scripts/battle_menu.gd")
+const ZoneMapScript = preload("res://scripts/zone_map.gd")
 
 var rules = RulesScript.new()
 var state: Dictionary = {}
@@ -11,6 +12,9 @@ var player: Node2D
 var foe: Node2D
 var field_foes: Array[Node2D] = []
 var map_size := Vector2.ZERO
+var map_cols := 3
+var map_rows := 2
+var zone_map: Control
 var mode := "move"
 var menu: Array = []
 var menu_index := 0
@@ -51,9 +55,7 @@ const PARTY_CASTS: Array[String] = [
 var walk_clock := 0.0
 var map_texture: Texture2D
 var zone_record: Dictionary = {}
-var zone_map_panel: Control
 var zone_changing := false
-var zone_map_open := false
 var battle_music: AudioStreamPlayer
 var battle_fade: Tween
 var battle_token := 0
@@ -69,11 +71,10 @@ const ZONE_ID := "wasteland"
 
 
 func _ready() -> void:
-	if Game.zone_id == "" or not Game.zones_data.has(Game.zone_id):
-		Game._load_zone_data()
+	Game._load_zone_data()
 	if Game.zone_id == "" or not Game.zones_data.has(Game.zone_id):
 		Game.zone_id = ZONE_ID
-	zone_record = Game.zones_data[Game.zone_id]
+	zone_record = Game.zone_record()
 	_prepare_battle_music()
 	_prepare_field_music()
 	_build_map()
@@ -89,23 +90,31 @@ func _ready() -> void:
 
 
 func _build_map() -> void:
-	map_texture = Game.load_texture(str(zone_record.get("map", "res://art/map/wasteland-zone.png")))
-	var ground: Texture2D = map_texture
-	var plate := Vector2(ground.get_width(), ground.get_height())
-	var cols := 3
-	var rows := 2
+	var plate_path := Game.zone_plate_path()
+	if plate_path == "":
+		plate_path = str(zone_record.get("map", "res://art/map/wasteland-zone.png"))
+	map_texture = Game.load_texture(plate_path) if plate_path != "" else null
+	var plate := Vector2(1152, 864)
+	if map_texture != null:
+		plate = Vector2(map_texture.get_width(), map_texture.get_height())
+	map_cols = Game.zone_tile_cols()
+	map_rows = Game.zone_tile_rows()
+	var cols := map_cols
+	var rows := map_rows
 	map_size = Vector2(plate.x * cols, plate.y * rows)
+	var ground: Texture2D = map_texture
 	var tiles := Node2D.new()
 	tiles.name = "Ground"
 	add_child(tiles)
-	for y in rows:
-		for x in cols:
-			var sprite := Sprite2D.new()
-			sprite.texture = ground
-			sprite.centered = false
-			sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			sprite.position = Vector2(x * plate.x, y * plate.y)
-			tiles.add_child(sprite)
+	if ground != null:
+		for y in rows:
+			for x in cols:
+				var sprite := Sprite2D.new()
+				sprite.texture = ground
+				sprite.centered = false
+				sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+				sprite.position = Vector2(x * plate.x, y * plate.y)
+				tiles.add_child(sprite)
 	var world := Node2D.new()
 	world.name = "Actors"
 	world.y_sort_enabled = true
@@ -211,96 +220,6 @@ func _enter_zone(exit: Dictionary) -> void:
 	Game.zone_id = dest
 	Game.zone_position = Vector2(x, y)
 	get_tree().change_scene_to_file("res://scenes/zone.tscn")
-
-
-func _toggle_zone_map() -> void:
-	if zone_map_open:
-		_close_zone_map()
-	else:
-		_open_zone_map()
-
-
-func _open_zone_map() -> void:
-	if zone_map_panel == null:
-		_build_zone_map()
-	_paint_zone_map()
-	zone_map_panel.visible = true
-	zone_map_open = true
-
-
-func _close_zone_map() -> void:
-	zone_map_open = false
-	if zone_map_panel != null:
-		zone_map_panel.visible = false
-
-
-func _build_zone_map() -> void:
-	var layer := CanvasLayer.new()
-	layer.name = "ZoneMapLayer"
-	layer.layer = 20
-	add_child(layer)
-	zone_map_panel = Control.new()
-	zone_map_panel.name = "ZoneMap"
-	zone_map_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
-	zone_map_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	zone_map_panel.visible = false
-	layer.add_child(zone_map_panel)
-	var dim := ColorRect.new()
-	dim.color = Color(0.05, 0.04, 0.04, 0.82)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	zone_map_panel.add_child(dim)
-	var title := Label.new()
-	title.name = "MapTitle"
-	title.position = Vector2(40, 24)
-	title.size = Vector2(800, 32)
-	title.add_theme_font_size_override("font_size", 22)
-	title.add_theme_color_override("font_color", Color("f4e2c4"))
-	zone_map_panel.add_child(title)
-	var board := Control.new()
-	board.name = "MapBoard"
-	board.position = Vector2(48, 72)
-	board.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	zone_map_panel.add_child(board)
-	for y in 2:
-		for x in 3:
-			var tile := TextureRect.new()
-			tile.name = "Tile_%d_%d" % [x, y]
-			tile.texture = map_texture
-			tile.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			tile.stretch_mode = TextureRect.STRETCH_SCALE
-			tile.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			board.add_child(tile)
-	var mark := ColorRect.new()
-	mark.name = "PlayerMark"
-	mark.color = Color("f0c36a")
-	mark.size = Vector2(12, 12)
-	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	board.add_child(mark)
-
-
-func _paint_zone_map() -> void:
-	if zone_map_panel == null or map_texture == null or map_size.x <= 0.0:
-		return
-	var title: Label = zone_map_panel.get_node("MapTitle")
-	title.text = "%s  ·  M closes the map" % str(zone_record.get("name", Game.zone_id))
-	var board: Control = zone_map_panel.get_node("MapBoard")
-	var scale := minf(1040.0 / map_size.x, 740.0 / map_size.y)
-	var drawn := map_size * scale
-	board.size = drawn
-	var plate := Vector2(map_texture.get_width(), map_texture.get_height()) * scale
-	for y in 2:
-		for x in 3:
-			var tile: TextureRect = board.get_node("Tile_%d_%d" % [x, y])
-			tile.texture = map_texture
-			tile.position = Vector2(x * plate.x, y * plate.y)
-			tile.size = plate
-	var mark: ColorRect = board.get_node("PlayerMark")
-	var spot := Vector2.ZERO
-	if player != null:
-		spot = player.position
-	mark.position = spot * scale - mark.size * 0.5
 
 
 func _build_foe() -> void:
@@ -639,6 +558,7 @@ func _build_ui() -> void:
 	profile_box.add_child(close_profile)
 
 	_build_pause_menu(root)
+	_build_zone_map(root)
 
 	banner = Label.new()
 	banner.position = Vector2(280, 120)
@@ -681,6 +601,7 @@ func _build_ui() -> void:
 
 func _process(delta: float) -> void:
 	_refresh_profile_xp_if_open()
+	_refresh_zone_map()
 	if in_fight:
 		if state.is_empty():
 			return
@@ -698,7 +619,9 @@ func _process(delta: float) -> void:
 
 
 func _move(delta: float) -> void:
-	if preview_driving or zone_map_open or zone_changing:
+	if preview_driving or zone_changing:
+		return
+	if zone_map != null and zone_map.visible:
 		return
 	var x := 0.0
 	var y := 0.0
@@ -776,22 +699,26 @@ func _bob(moving: bool) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_M and not in_fight:
-			_toggle_zone_map()
-			return
 		if event.keycode == KEY_ESCAPE:
-			if zone_map_open:
-				_close_zone_map()
-				return
 			if pause_panel != null and pause_panel.visible:
 				_pause_handle_escape()
+				return
+			if zone_map != null and zone_map.visible:
+				_close_zone_map()
 				return
 			if not in_fight and profile_panel != null and profile_panel.visible:
 				_close_profile()
 				return
 			_open_pause_menu()
 			return
+		if event.keycode == KEY_M:
+			if pause_panel != null and pause_panel.visible:
+				return
+			_toggle_zone_map()
+			return
 		if in_fight and pause_panel != null and pause_panel.visible:
+			return
+		if zone_map != null and zone_map.visible:
 			return
 		if not in_fight and (event.keycode == KEY_Z or event.keycode == KEY_ENTER or event.keycode == KEY_SPACE):
 			var nearest := _nearest_foe()
@@ -1109,6 +1036,52 @@ func _remove_dead_rat() -> void:
 	field_foes.erase(foe)
 	actors.erase(rat_id)
 	foe.queue_free()
+
+
+func _build_zone_map(root: Control) -> void:
+	zone_map = ZoneMapScript.new()
+	zone_map.name = "ZoneMap"
+	zone_map.visible = false
+	root.add_child(zone_map)
+	_bind_zone_map()
+
+
+func _bind_zone_map() -> void:
+	if zone_map == null:
+		return
+	var title := Game.zone_display_name()
+	if title == "":
+		title = Game.zone_id
+	zone_map.set_zone(map_texture, map_size, map_cols, map_rows, title)
+
+
+func _toggle_zone_map() -> void:
+	if zone_map != null and zone_map.visible:
+		_close_zone_map()
+	else:
+		_open_zone_map()
+
+
+func _open_zone_map() -> void:
+	if zone_map == null:
+		return
+	if profile_panel != null and profile_panel.visible:
+		_close_profile()
+	_bind_zone_map()
+	if player != null:
+		zone_map.set_player_pos(player.position)
+	zone_map.visible = true
+
+
+func _close_zone_map() -> void:
+	if zone_map != null:
+		zone_map.visible = false
+
+
+func _refresh_zone_map() -> void:
+	if zone_map == null or not zone_map.visible or player == null:
+		return
+	zone_map.set_player_pos(player.position)
 
 
 func _toggle_profile() -> void:
