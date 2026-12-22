@@ -1,0 +1,8 @@
+Version 1.6
+Battle menu
+
+- This version starts from version 1.5 commit 6277ddc1e06549748f7533ee6edf6eeb78683045.
+- Run is no longer on the battle menu while the active-time gauge is still charging. While the gauge fills, the menu stays empty and the summary says the gauge is filling.
+- Run still appears in the ability list once the gauge is ready and it is the hero's turn.
+- Escape during an engaged battle opens the existing pause menu. Escape again closes it, or returns from a pause submenu to the pause main page. X still backs out of a target, hex, or item list.
+- Version 1 combat rules are unchanged. Walk sprites and the open play-test are unchanged.

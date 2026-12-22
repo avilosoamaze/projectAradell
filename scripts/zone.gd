@@ -640,14 +640,16 @@ func _bob(moving: bool) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_ESCAPE and not in_fight:
+		if event.keycode == KEY_ESCAPE:
 			if pause_panel != null and pause_panel.visible:
 				_pause_handle_escape()
 				return
-			if profile_panel != null and profile_panel.visible:
+			if not in_fight and profile_panel != null and profile_panel.visible:
 				_close_profile()
 				return
 			_open_pause_menu()
+			return
+		if in_fight and pause_panel != null and pause_panel.visible:
 			return
 		if not in_fight and (event.keycode == KEY_Z or event.keycode == KEY_ENTER or event.keycode == KEY_SPACE):
 			var nearest := _nearest_foe()
@@ -657,7 +659,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		if not in_fight:
 			return
-		if event.keycode == KEY_ESCAPE or event.keycode == KEY_X:
+		if event.keycode == KEY_X:
 			_back_menu()
 		elif event.keycode == KEY_UP or event.keycode == KEY_W:
 			_move_menu(-1)
@@ -697,7 +699,7 @@ func start_fight() -> void:
 	_play(rules.advance(state, 0.0))
 	_refresh_gauges()
 	if in_fight and mode == "wait_gauge":
-		_show_run()
+		_clear_charging_menu()
 	_fade_field_out()
 	_fade_battle_in()
 
@@ -730,7 +732,7 @@ func _activate(index: int) -> void:
 	menu_index = index
 	var entry: Dictionary = menu[index]
 	match mode:
-		"wait_gauge", "abilities":
+		"abilities":
 			chosen_ability = str(entry["id"])
 			var ability: Dictionary = rules.data["abilities"][chosen_ability]
 			if chosen_ability == "hex":
@@ -756,25 +758,16 @@ func _activate(index: int) -> void:
 			_commit([str(entry["id"])])
 
 
-func _run_entry() -> Dictionary:
-	return {
-		"id": "run",
-		"label": "Run",
-		"enabled": true,
-		"summary": "Walk out of the fight. HP stays where it is.",
-	}
-
-
-func _show_run() -> void:
+func _clear_charging_menu() -> void:
 	mode = "wait_gauge"
-	menu = [_run_entry()]
+	menu = []
 	menu_index = 0
 	_paint_menu()
 
 
 func _open_abilities() -> void:
 	if str(state.get("waiting_on", "")) != "hero":
-		_show_run()
+		_clear_charging_menu()
 		return
 	mode = "abilities"
 	menu = []
@@ -884,7 +877,7 @@ func _commit(targets: Array) -> void:
 	if str(state["phase"]) == "fight" and str(state["waiting_on"]) == "hero":
 		_open_abilities()
 	elif in_fight:
-		_show_run()
+		_clear_charging_menu()
 	else:
 		mode = "done"
 		menu = []
