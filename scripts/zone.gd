@@ -558,6 +558,7 @@ func _process(delta: float) -> void:
 		_tick_status()
 		return
 	_move(delta)
+	Game.walk_outside_combat(delta, true)
 	_tick_poses()
 	_tick_status()
 
@@ -601,7 +602,6 @@ func _move(delta: float) -> void:
 			else:
 				_show_back(body, false)
 		_step_walk(body, delta, facing)
-		Game.walk_outside_combat(delta, true)
 	else:
 		walk_clock = 0.0
 		var idle: Sprite2D = player.get_node("Body")
@@ -673,11 +673,7 @@ func _hp_line() -> String:
 	Game.bind_class_hp()
 	var line := "Lv %d   HP %d/%d" % [Game.level, Game.hp, Game.hp_max]
 	if Game.hp < Game.hp_max:
-		if Game.walk_regen < Game.WALK_REGEN_DELAY:
-			var left := int(Game.WALK_REGEN_DELAY - Game.walk_regen) + 1
-			line += "  ·  recovers after %ds of walking" % left
-		else:
-			line += "  ·  recovering while you walk"
+		line += "  ·  recovering"
 	return line
 
 
@@ -931,7 +927,7 @@ func _end_fight(kind: String) -> void:
 		_show_result("%s falls." % fallen_name)
 		_remove_dead_rat()
 	elif kind == "escape":
-		_show_result("You leave the fight. HP stays at %d." % Game.hp)
+		_show_result("You leave the fight.")
 	else:
 		_show_result("You fall in the ash.")
 	fight_panel.visible = false
