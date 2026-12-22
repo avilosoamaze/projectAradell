@@ -21,6 +21,11 @@ var rows := 2
 var player_pos := Vector2.ZERO
 var zone_title := ""
 var current_zone_id := ""
+var viewed_zone_id := ""
+var player_plate: Texture2D
+var player_map_size := Vector2.ZERO
+var player_cols := 3
+var player_rows := 2
 var map_rect := Rect2()
 var showing_global := false
 var world_zones: Array = []
@@ -44,11 +49,12 @@ func _ready() -> void:
 
 
 func set_zone(texture: Texture2D, size: Vector2, tile_cols: int, tile_rows: int, title: String) -> void:
-	plate = texture
-	map_size = size
-	cols = maxi(tile_cols, 1)
-	rows = maxi(tile_rows, 1)
+	player_plate = texture
+	player_map_size = size
+	player_cols = maxi(tile_cols, 1)
+	player_rows = maxi(tile_rows, 1)
 	zone_title = title
+	_apply_viewed_zone_data()
 	_refresh_legend()
 	queue_redraw()
 
@@ -56,6 +62,8 @@ func set_zone(texture: Texture2D, size: Vector2, tile_cols: int, tile_rows: int,
 func set_world(zones: Array, zone_id: String) -> void:
 	world_zones = zones
 	current_zone_id = zone_id
+	viewed_zone_id = zone_id
+	_apply_viewed_zone_data()
 	_refresh_legend()
 	queue_redraw()
 
@@ -69,12 +77,16 @@ func set_player_pos(pos: Vector2) -> void:
 
 func show_zone_map() -> void:
 	showing_global = false
+	viewed_zone_id = current_zone_id
+	_apply_viewed_zone_data()
 	_refresh_legend()
 	queue_redraw()
 
 
 func show_global_map() -> void:
 	showing_global = true
+	viewed_zone_id = current_zone_id
+	_apply_viewed_zone_data()
 	_refresh_legend()
 	queue_redraw()
 
@@ -99,7 +111,7 @@ func _build_legend() -> void:
 	legend = PanelContainer.new()
 	legend.name = "MapLegend"
 	legend.position = Vector2(24, 72)
-	legend.size = Vector2(250, 280)
+	legend.size = Vector2(280, 280)
 	legend.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(legend)
 	var box := VBoxContainer.new()
@@ -114,13 +126,15 @@ func _build_legend() -> void:
 	legend_you.text = "Gold marker: you"
 	box.add_child(legend_you)
 	legend_zone = Label.new()
-	legend_zone.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	legend_zone.autowrap_mode = TextServer.AUTOWRAP_OFF
+	legend_zone.clip_text = false
 	box.add_child(legend_zone)
 	legend_zones = OptionButton.new()
 	legend_zones.name = "ZoneDropdown"
 	legend_zones.focus_mode = Control.FOCUS_NONE
 	legend_zones.fit_to_longest_item = false
 	_style_zone_dropdown()
+	legend_zones.item_selected.connect(_on_zone_dropdown_selected)
 	box.add_child(legend_zones)
 	global_button = Button.new()
 	global_button.name = "GlobalMapButton"
@@ -180,7 +194,7 @@ func _refresh_zone_dropdown() -> void:
 	for nearby_id in _nearby_zone_ids():
 		legend_zones.add_item(_zone_name_for(nearby_id))
 		legend_zones.set_item_metadata(legend_zones.item_count - 1, nearby_id)
-	legend_zones.select(0)
+	_select_viewed_zone_in_dropdown()
 
 
 func _nearby_zone_ids() -> PackedStringArray:
@@ -229,6 +243,65 @@ func _zone_name_for(zone_id: String) -> String:
 	return zone_title
 
 
+func _select_viewed_zone_in_dropdown() -> void:
+	if legend_zones == null:
+		return
+	var select_id := viewed_zone_id if viewed_zone_id != "" else current_zone_id
+	for i in legend_zones.item_count:
+		if str(legend_zones.get_item_metadata(i)) == select_id:
+			legend_zones.select(i)
+			return
+	if legend_zones.item_count > 0:
+		legend_zones.select(0)
+
+
+func _on_zone_dropdown_selected(index: int) -> void:
+	if legend_zones == null or index < 0 or index >= legend_zones.item_count:
+		return
+	var zone_id := str(legend_zones.get_item_metadata(index))
+	if zone_id == "":
+		return
+	viewed_zone_id = zone_id
+	showing_global = false
+	_apply_viewed_zone_data()
+	if global_button != null:
+		global_button.visible = true
+	if zone_button != null:
+		zone_button.visible = false
+	queue_redraw()
+
+
+func _apply_viewed_zone_data() -> void:
+	var view_id := viewed_zone_id if viewed_zone_id != "" else current_zone_id
+	if view_id == "" or view_id == current_zone_id:
+		plate = player_plate
+		map_size = player_map_size
+		cols = player_cols
+		rows = player_rows
+		return
+	var entry := _world_entry(view_id)
+	var texture: Texture2D = entry.get("texture", null)
+	plate = texture
+	cols = maxi(int(entry.get("cols", 3)), 1)
+	rows = maxi(int(entry.get("rows", 2)), 1)
+	if texture != null:
+		map_size = Vector2(texture.get_width() * cols, texture.get_height() * rows)
+	else:
+		map_size = player_map_size
+
+
+func _viewed_zone_title() -> String:
+	var view_id := viewed_zone_id if viewed_zone_id != "" else current_zone_id
+	if view_id == "" or view_id == current_zone_id:
+		return zone_title if zone_title != "" else current_zone_id
+	return _zone_name_for(view_id)
+
+
+func _showing_player_zone() -> bool:
+	var view_id := viewed_zone_id if viewed_zone_id != "" else current_zone_id
+	return view_id == "" or view_id == current_zone_id
+
+
 func _on_global_pressed() -> void:
 	show_global_map()
 	global_requested.emit()
@@ -249,7 +322,7 @@ func _draw() -> void:
 	if font == null:
 		font = ThemeDB.fallback_font
 	var font_size := 18
-	var title := "All zones" if showing_global else "%s  ·  complete zone" % zone_title
+	var title := "All zones" if showing_global else "%s  ·  complete zone" % _viewed_zone_title()
 	var title_size := font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
 	draw_string(font, Vector2((size.x - title_size.x) * 0.5, 42.0), title, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color("f0c36a"))
 	var hint := "Z global map. M closes the map" if not showing_global else "Z zone map. M closes the map. Zone map returns to this zone."
@@ -264,7 +337,8 @@ func _draw_zone() -> void:
 	draw_rect(frame, Color("c48a3a"), false, 4.0)
 	if plate != null and map_rect.size.x > 0.0 and map_rect.size.y > 0.0:
 		_draw_tiled(plate, cols, rows, map_size, map_rect)
-	_draw_marker(marker_position())
+	if _showing_player_zone():
+		_draw_marker(marker_position())
 
 
 func _draw_global() -> void:
@@ -320,16 +394,16 @@ func _global_marker_position() -> Vector2:
 	var rect := Rect2(map_rect.position + Vector2(float(grid.x) * cell.x, float(grid.y) * cell.y), cell).grow(-6.0)
 	var nx := 0.5
 	var ny := 0.5
-	if map_size.x > 0.0 and map_size.y > 0.0:
-		nx = clampf(player_pos.x / map_size.x, 0.0, 1.0)
-		ny = clampf(player_pos.y / map_size.y, 0.0, 1.0)
+	if player_map_size.x > 0.0 and player_map_size.y > 0.0:
+		nx = clampf(player_pos.x / player_map_size.x, 0.0, 1.0)
+		ny = clampf(player_pos.y / player_map_size.y, 0.0, 1.0)
 	return rect.position + Vector2(nx * rect.size.x, ny * rect.size.y)
 
 
 func _layout_map() -> void:
 	var top := 64.0
 	var bottom := 56.0
-	var left := 290.0
+	var left := 320.0
 	var right := 36.0
 	var avail := Vector2(maxf(size.x - left - right, 1.0), maxf(size.y - top - bottom, 1.0))
 	var aspect := 1.5
