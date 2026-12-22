@@ -28,6 +28,7 @@ var hint: Label
 var banner: Label
 var summary: Label
 var profile_panel: PanelContainer
+var profile_from_menu := false
 var profile_name: Label
 var profile_label: Label
 var profile_xp_bar: ProgressBar
@@ -554,7 +555,7 @@ func _build_ui() -> void:
 	save_row.add_child(save_exit)
 	var close_profile := Button.new()
 	close_profile.text = "Close"
-	close_profile.pressed.connect(_close_profile)
+	close_profile.pressed.connect(_exit_profile)
 	profile_box.add_child(close_profile)
 
 	_build_pause_menu(root)
@@ -699,6 +700,9 @@ func _bob(moving: bool) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_C:
+			_toggle_profile_hotkey()
+			return
 		if event.keycode == KEY_ESCAPE:
 			if pause_panel != null and pause_panel.visible:
 				_pause_handle_escape()
@@ -1127,8 +1131,17 @@ func _refresh_zone_map() -> void:
 
 func _toggle_profile() -> void:
 	if profile_panel.visible:
-		_close_profile()
+		_exit_profile()
 	else:
+		profile_from_menu = false
+		_open_profile()
+
+
+func _toggle_profile_hotkey() -> void:
+	if profile_panel != null and profile_panel.visible:
+		_hide_profile()
+	else:
+		profile_from_menu = false
 		_open_profile()
 
 
@@ -1136,12 +1149,31 @@ func _open_profile() -> void:
 	_fill_profile()
 	_apply_xp_bar()
 	profile_panel.visible = true
+	profile_panel.move_to_front()
 	profile_panel.set_meta("shown_xp", Game.xp)
 	profile_panel.set_meta("shown_level", Game.level)
 
 
+func _hide_profile() -> void:
+	if profile_panel != null:
+		profile_panel.visible = false
+	profile_from_menu = false
+
+
 func _close_profile() -> void:
-	profile_panel.visible = false
+	_hide_profile()
+
+
+func _exit_profile() -> void:
+	var close_menu := profile_from_menu
+	_hide_profile()
+	if close_menu:
+		_close_pause_menu()
+
+
+func _pause_open_profile() -> void:
+	profile_from_menu = true
+	_open_profile()
 
 
 func _build_pause_menu(root: Control) -> void:
@@ -1158,6 +1190,7 @@ func _build_pause_menu(root: Control) -> void:
 	_pause_add_menu_button(pause_page_main, "Settings", _pause_open_settings)
 	_pause_add_menu_button(pause_page_main, "Graphics options", _pause_open_graphics)
 	_pause_add_menu_button(pause_page_main, "Sound options", _pause_open_sound)
+	_pause_add_menu_button(pause_page_main, "Profile", _pause_open_profile)
 	_pause_add_menu_button(pause_page_main, SAVE_EXIT_TITLE_LABEL, _save_and_exit_to_title)
 	_pause_add_menu_button(pause_page_main, "Resume", _close_pause_menu)
 
