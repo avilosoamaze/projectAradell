@@ -1,9 +1,10 @@
 Version 1.7
-Sound options unmute
+Zone entry, sound options, and zone plates
 
 - This version starts from version 1.6 commit 04ba5fa67e69c6e1bb80818fbb287f98340d8940.
+- Zone entry spawn edge: walking into a zone lands on the edge entered from. Walking south lands on the north edge of the next zone, walking north lands on the south edge, and east and west do the same. This fix is already in the version 1.7 history because version 1.7 was built from version 1.6 at 04ba5fa67e69c6e1bb80818fbb287f98340d8940.
 - In sound options, clicking Mute fully mutes the music and changes the button to Unmute. Clicking Unmute restores the music volume to the level from before that mute.
-- Lantern City, Frostfield, and Jade Forest field plates were redrawn as top-down pixel ground the character can walk on. Each plate stays 1152x864 and is still tiled 3 by 2. The barren wasteland plate was not changed.
+- Lantern City, Frostfield, and Jade Forest field plates were redrawn as top-down pixel ground the character can walk on. Each plate stays 1152x864 and is still tiled 3 by 2. Each plate matches or exceeds the barren wasteland visual quality. The barren wasteland plate was not changed.
 - Lantern City, art/map/lantern-city-zone.png, follows the New York City reference: brick buildings, fire escapes, lit windows, street lamps, and a walkable street.
-- Frostfield, art/map/frostfield-zone.png, follows the ice-field reference: cracked blue-white ice, snow, jagged ice ridges, and a walkable ice path.
-- Jade Forest, art/map/jade-forest-zone.png, follows the forest reference: dense green trunks and canopy, a stream, and a walkable path beside the water.
+- Frostfield, art/map/frostfield-zone.png, follows the ice fields reference: cracked blue-white ice, snow, jagged ice ridges, and a walkable ice path.
+- Jade Forest, art/map/jade-forest-zone.png, follows the date forest reference: dense green trunks and canopy, a stream, and a walkable path beside the water.
