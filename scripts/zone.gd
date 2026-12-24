@@ -40,6 +40,8 @@ var pause_page_sound: VBoxContainer
 var pause_subpage := "main"
 const SAVE_EXIT_TITLE_LABEL := "Save and exit to title screen"
 var music_volume_slider: HSlider
+var music_mute_button: Button
+var _music_volume_before_mute := 100
 var banner_token := 0
 var fight_panel: PanelContainer
 var textures := {}
@@ -1281,10 +1283,11 @@ func _build_pause_menu(root: Control) -> void:
 	music_volume_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	music_volume_slider.value_changed.connect(_on_music_volume_changed)
 	pause_page_sound.add_child(music_volume_slider)
-	var mute_music := Button.new()
-	mute_music.text = "Mute"
-	mute_music.pressed.connect(_on_music_mute_pressed)
-	pause_page_sound.add_child(mute_music)
+	music_mute_button = Button.new()
+	music_mute_button.text = "Mute"
+	music_mute_button.pressed.connect(_on_music_mute_pressed)
+	pause_page_sound.add_child(music_mute_button)
+	_refresh_music_mute_button()
 	_pause_add_menu_button(pause_page_sound, "Back", _pause_show_main)
 
 func _pause_page_shell() -> VBoxContainer:
@@ -1352,17 +1355,35 @@ func _pause_open_graphics() -> void:
 func _pause_open_sound() -> void:
 	if music_volume_slider != null:
 		music_volume_slider.value = float(Game.get_music_volume())
+	_refresh_music_mute_button()
 	_pause_show_page(pause_page_sound, "sound")
 
 
 func _on_music_volume_changed(value: float) -> void:
 	Game.set_music_volume(int(value))
+	_refresh_music_mute_button()
+
+
+func _refresh_music_mute_button() -> void:
+	if music_mute_button == null:
+		return
+	music_mute_button.text = "Unmute" if Game.get_music_volume() <= 0 else "Mute"
 
 
 func _on_music_mute_pressed() -> void:
-	Game.mute_music()
-	if music_volume_slider != null:
-		music_volume_slider.value = 0.0
+	if Game.get_music_volume() <= 0:
+		var restore := _music_volume_before_mute
+		if restore <= 0:
+			restore = 100
+		Game.set_music_volume(restore)
+		if music_volume_slider != null:
+			music_volume_slider.value = float(restore)
+	else:
+		_music_volume_before_mute = Game.get_music_volume()
+		Game.mute_music()
+		if music_volume_slider != null:
+			music_volume_slider.value = 0.0
+	_refresh_music_mute_button()
 
 
 func _save_from_profile() -> void:
