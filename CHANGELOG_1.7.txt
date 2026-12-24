@@ -3,3 +3,7 @@ Sound options unmute
 
 - This version starts from version 1.6 commit 04ba5fa67e69c6e1bb80818fbb287f98340d8940.
 - In sound options, clicking Mute fully mutes the music and changes the button to Unmute. Clicking Unmute restores the music volume to the level from before that mute.
+- Lantern City, Frostfield, and Jade Forest field plates were redrawn as top-down pixel ground the character can walk on. Each plate stays 1152x864 and is still tiled 3 by 2. The barren wasteland plate was not changed.
+- Lantern City, art/map/lantern-city-zone.png, follows the New York City reference: brick buildings, fire escapes, lit windows, street lamps, and a walkable street.
+- Frostfield, art/map/frostfield-zone.png, follows the ice-field reference: cracked blue-white ice, snow, jagged ice ridges, and a walkable ice path.
+- Jade Forest, art/map/jade-forest-zone.png, follows the forest reference: dense green trunks and canopy, a stream, and a walkable path beside the water.
