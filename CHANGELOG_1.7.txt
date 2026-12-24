@@ -1,0 +1,5 @@
+Version 1.7
+Sound options unmute
+
+- This version starts from version 1.6 commit 04ba5fa67e69c6e1bb80818fbb287f98340d8940.
+- In sound options, clicking Mute fully mutes the music and changes the button to Unmute. Clicking Unmute restores the music volume to the level from before that mute.
