@@ -35,6 +35,7 @@ Post-battle recovery
 
 Connected zones
 - Three test zones sit beside the Wasteland: Frostfield, Jade Forest, and Lantern City. Walking off a Wasteland edge enters one of them. Frostfield is reached from both the left edge and the bottom edge. Each new zone has a return edge to the Wasteland, and the new zones also connect to each other.
+- Crossing into a zone keeps the arrival edge. Walking south lands on the north edge of the next zone, walking north lands on the south edge, and east and west do the same. The transfer no longer saves the edge just left, which had placed the player on the matching far edge of the new zone.
 - Each new zone has its own map plate and the same encounter pattern as the Wasteland: eight ash rats and one ash scavenger.
 - Frostfield, Jade Forest, and Lantern City each have their own looping field theme, in the same sparse SNES walking style as the Barren Wasteland track. Entering a zone loads that zone's theme and fades it in. Battle still fades the field theme out and back. The wasteland track is unchanged: audio/wasteland-field.ogg. New files: audio/frostfield-field.ogg, audio/jade-forest-field.ogg, and audio/lantern-city-field.ogg.
 

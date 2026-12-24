@@ -220,7 +220,11 @@ func _enter_zone(exit: Dictionary) -> void:
 		y = map_size.y - 64.0
 	Game.zone_id = dest
 	Game.zone_position = Vector2(x, y)
-	write_save()
+	# write_save() copies the edge just left, which is the opposite side of the new zone.
+	if Game.class_id != "":
+		if not in_fight:
+			Game.inventory = _carry_inventory()
+		Game.save_game(Game.zone_position, in_fight, state)
 	get_tree().change_scene_to_file("res://scenes/zone.tscn")
 
 
