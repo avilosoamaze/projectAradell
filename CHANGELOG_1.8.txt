@@ -17,41 +17,41 @@ Post-battle recovery
 - The field HP line also shows MP, and it says recovering while HP or MP is below max.
 
 Battle idle
-- When a battle starts, Fire Mage, Illusionist, Witch, Thief, Sorceress, and Voidling play idle battle animations from the linked sheet. These are idle animations only, not attacks or other actions.
+- Battle idle animations play for all six classes: Fire Mage, Illusionist, Witch, Thief, Sorceress, and Voidling. The character faces the enemy. These are idle animations only, not attacks or other actions.
 - The character faces right when the enemy is to the right, and faces left when the enemy is to the left, using the matching frames from that sheet.
 - White backgrounds were removed from the idle frames. Field walking art is unchanged.
-- Battle idle frames no longer have an outline. Entering battle shows the pixel character with no outline around it.
-- The last leftover outline pixels on the Witch, Thief, and Sorceress battle idle frames were removed. The Illusionist keeps the cyan rim that is already on the walking sprite.
-- Battle idle sprites stay the same size as the walking-around pixel animations and the previously designed pixel characters. The idle motion is unchanged.
+- Outline removal was applied to Witch, Thief, and Sorceress. The caped boy keeps the cyan rim. Battle idle size is locked to the walk cycle.
 
 Basic attacks
-- These clips play for the free basic attacks only. They do not cost MP. Battle idle animations stay in place.
-- Each free basic attack starts at the character's model, wherever that character is standing, and travels toward the enemy target.
+- Five basic attack animations play for the free, no-mana basic attacks only. Each one travels from the caster toward the enemy.
 - Fire Mage: he snaps his fingers and the flame goes toward the enemy.
 - Witch: her cat moves toward the enemy target and attacks.
-- Voidling: his armor extends with spikes to hit the enemy target.
-- Sorceress: her basic attack randomly launches an ice spike, a lightning bolt, a flame, a rock, or a tornado.
-- Thief: he speedily blinks to the enemy for a quick dagger attack, then returns to his previous position.
+- Voidling: his armor extender spikes hit the enemy target.
+- Sorceress: her basic attack randomly throws an ice spike, a lightning bolt, a flame, a rock, or a tornado.
+- Thief: he blinks in for a dagger attack, then returns to his previous position.
 - The Illusionist's basic attack was not changed.
 
 Click to move and select
-- Right-click the ground and the character walks to that spot. Arrows and WASD still move the character the same way.
-- Left-click selects. Left-clicking an enemy, such as a rat, shows that enemy's name and stats. Left-click does not move the character and does not start a fight.
-- Right-click an enemy that is close enough for its name to show, the same range where Z starts a fight, and the battle starts with that enemy, the same as pressing Z.
-- Right-click does not replace the selection display. A right-click on an enemy that is out of that range walks toward the click instead of starting a fight.
-- Right-click walking faces the click. A click to the left faces left, a click to the right faces right, a click up faces up, and a click down faces down, including clicks that are not exactly level with the character's feet.
+- Right-click moves the character, or enters battle when the enemy is in range.
+- Left-click selects an enemy and shows that enemy's stats. Left-click does not move the character and does not start a fight.
+- Right-click facing matches left, right, up, or down toward the click.
 
 Field health bars
-- Health bars can show above the player's head and above enemies' heads while walking the map.
-- They start off, so the map looks the same as before.
-- A saved option turns them on or off. The Menu toggle reads and writes that option.
-- Interface options has a Map health bars toggle. It starts off. The choice is saved and stays after the game is closed.
+- Field health bars can show above the player and above enemies.
+- They are hidden by default. Interface options has a Map health bars toggle that starts off. The choice is saved.
 
 Screen text and stat card
-- The tutorial text at the top of the screen is gone. The overlay no longer explains left-click, right-click, arrows, or WASD.
-- The top-left stat card shows the character's level, HP, and MP on separate lines.
-- The card keeps an open space under those lines for a selected enemy's name and stats. Left-clicking an enemy fills that space.
-- The stat card also shows the character's name and class, above level, HP, and MP.
-- Name and class on the card follow the saved option stat_card_name_class. It starts on. It is separate from the map health bar option.
-- Interface options has a Show name and class toggle, separate from Map health bars. It starts on. The button reads and writes Game.get_stat_card_name_class() and Game.set_stat_card_name_class(). The choice stays after the game is closed.
-- A divider line appears between the player's data and the selected enemy's data. The divider shows only while an enemy is selected. Enemy data stays level, HP, MP, and speed.
+- The tutorial text overlay at the top of the screen was removed.
+- The stat card shows the character's name and class above level, HP, and MP.
+- The card has room for the selected enemy's level, HP, MP, and speed.
+- A divider appears only when an enemy is selected.
+- Interface options has a separate Show name and class toggle. It starts on.
+
+Death respawn
+- When the player dies, the character respawns at the current zone spawn with HP restored to full.
+- This was verified in Wasteland and Frostfield.
+
+Waypoints
+- Each zone has one waypoint: Wasteland charred stump, Frostfield ice cairn, Jade Forest stone shrine, and Lantern City street lantern.
+- The player discovers a waypoint by walking there. After that, the map can teleport them to it.
+- Unvisited waypoints do not teleport.

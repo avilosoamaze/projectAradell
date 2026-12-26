@@ -6,6 +6,7 @@ extends Control
 
 signal global_requested
 signal zone_requested
+signal waypoint_activated(zone_id: String)
 
 const GLOBAL_CELLS := {
 	"lantern_city": Vector2i(1, 0),
@@ -35,6 +36,8 @@ var legend_you: Label
 var legend_zones: OptionButton
 var global_button: Button
 var zone_button: Button
+var waypoints := {}
+const WAYPOINT_HIT := 16.0
 
 
 func _ready() -> void:
@@ -65,6 +68,11 @@ func set_world(zones: Array, zone_id: String) -> void:
 	viewed_zone_id = zone_id
 	_apply_viewed_zone_data()
 	_refresh_legend()
+	queue_redraw()
+
+
+func set_waypoints(marks: Dictionary) -> void:
+	waypoints = marks
 	queue_redraw()
 
 
@@ -105,6 +113,38 @@ func marker_position() -> Vector2:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED:
 		queue_redraw()
+
+
+func _gui_input(event: InputEvent) -> void:
+	if showing_global:
+		return
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		var zone_id := _waypoint_hit(event.position)
+		if zone_id == "":
+			return
+		waypoint_activated.emit(zone_id)
+		accept_event()
+
+
+func waypoint_marker_position(zone_id: String = "") -> Vector2:
+	_layout_map()
+	var view_id := zone_id if zone_id != "" else (viewed_zone_id if viewed_zone_id != "" else current_zone_id)
+	var mark: Dictionary = waypoints.get(view_id, {})
+	if mark.is_empty() or map_size.x <= 0.0 or map_size.y <= 0.0:
+		return map_rect.position
+	var pos: Vector2 = mark.get("pos", Vector2.ZERO)
+	var nx := clampf(pos.x / map_size.x, 0.0, 1.0)
+	var ny := clampf(pos.y / map_size.y, 0.0, 1.0)
+	return map_rect.position + Vector2(nx * map_rect.size.x, ny * map_rect.size.y)
+
+
+func _waypoint_hit(screen: Vector2) -> String:
+	var view_id := viewed_zone_id if viewed_zone_id != "" else current_zone_id
+	if view_id == "" or not waypoints.has(view_id):
+		return ""
+	if screen.distance_to(waypoint_marker_position(view_id)) <= WAYPOINT_HIT:
+		return view_id
+	return ""
 
 
 func _build_legend() -> void:
@@ -337,8 +377,25 @@ func _draw_zone() -> void:
 	draw_rect(frame, Color("c48a3a"), false, 4.0)
 	if plate != null and map_rect.size.x > 0.0 and map_rect.size.y > 0.0:
 		_draw_tiled(plate, cols, rows, map_size, map_rect)
+	_draw_waypoint()
 	if _showing_player_zone():
 		_draw_marker(marker_position())
+
+
+func _draw_waypoint() -> void:
+	var view_id := viewed_zone_id if viewed_zone_id != "" else current_zone_id
+	if view_id == "" or not waypoints.has(view_id):
+		return
+	var mark: Dictionary = waypoints[view_id]
+	var at := waypoint_marker_position(view_id)
+	var visited := bool(mark.get("visited", false))
+	var fill := Color("7ec8e3") if visited else Color("8a8178")
+	draw_circle(at, 8.0, Color(0.08, 0.05, 0.04, 0.9))
+	draw_rect(Rect2(at - Vector2(5, 5), Vector2(10, 10)), fill, true)
+	var font: Font = get_theme_default_font()
+	if font == null:
+		font = ThemeDB.fallback_font
+	draw_string(font, at + Vector2(10, 4), str(mark.get("name", "Waypoint")), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("fff4dc"))
 
 
 func _draw_global() -> void:

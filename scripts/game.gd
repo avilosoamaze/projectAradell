@@ -53,6 +53,8 @@ var regen_from_mp := -1
 var zone_id := ZONE_WASTELAND
 var zone_position := Vector2(220, 560)
 var defeated_foes: Array = []
+## Zone ids whose waypoint the player has physically reached.
+var visited_waypoints: Array = []
 ## After a fight, HP and MP restore to full over this many seconds.
 const POST_BATTLE_REGEN_SECONDS := 2.5
 
@@ -255,6 +257,18 @@ func clear_hp() -> void:
 	zone_id = ZONE_WASTELAND
 	zone_position = Vector2(220, 560)
 	defeated_foes = []
+	visited_waypoints = []
+
+
+func has_visited_waypoint(zone_id: String) -> bool:
+	return visited_waypoints.has(zone_id)
+
+
+func mark_waypoint_visited(zone_id: String) -> void:
+	if zone_id == "" or visited_waypoints.has(zone_id):
+		return
+	visited_waypoints.append(zone_id)
+	request_immediate_save()
 
 
 ## After a fight, HP and MP restore to full over POST_BATTLE_REGEN_SECONDS,
@@ -458,6 +472,7 @@ func save_game(position: Vector2, in_fight: bool, combat_state: Dictionary) -> b
 		"position_x": position.x,
 		"position_y": position.y,
 		"defeated_foes": defeated_foes.duplicate(),
+		"visited_waypoints": visited_waypoints.duplicate(),
 		"gauge_speed": int(class_def()["speed"]),
 		"walk_speed": int(class_def()["map_speed"]),
 	}
@@ -509,6 +524,9 @@ func _parse_save_dictionary(data: Dictionary) -> bool:
 	defeated_foes = []
 	for id in data.get("defeated_foes", []):
 		defeated_foes.append(str(id))
+	visited_waypoints = []
+	for id in data.get("visited_waypoints", []):
+		visited_waypoints.append(str(id))
 	bind_class_hp()
 	return true
 
@@ -761,6 +779,7 @@ func _snapshot_runtime() -> Dictionary:
 		"zone_id": zone_id,
 		"zone_position": zone_position,
 		"defeated_foes": defeated_foes.duplicate(),
+		"visited_waypoints": visited_waypoints.duplicate(),
 		"active_save_path": active_save_path,
 	}
 
@@ -785,6 +804,7 @@ func _restore_runtime(snap: Dictionary) -> void:
 	zone_id = str(snap["zone_id"])
 	zone_position = snap["zone_position"]
 	defeated_foes = (snap["defeated_foes"] as Array).duplicate()
+	visited_waypoints = (snap.get("visited_waypoints", []) as Array).duplicate()
 	active_save_path = str(snap.get("active_save_path", ""))
 
 

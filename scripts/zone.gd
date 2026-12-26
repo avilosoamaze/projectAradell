@@ -84,6 +84,8 @@ var click_walking := false
 var selected_foe: Node2D
 const CLICK_ARRIVE := 4.0
 const FOE_FIGHT_RANGE := 150.0
+const WAYPOINT_REACH := 64.0
+var waypoint_node: Node2D
 var map_texture: Texture2D
 var zone_record: Dictionary = {}
 var zone_changing := false
@@ -111,6 +113,7 @@ func _ready() -> void:
 	_build_map()
 	_build_hero()
 	_build_foe()
+	_build_waypoint()
 	_apply_field_save()
 	_build_ui()
 	if Game.anim_preview:
@@ -687,6 +690,7 @@ func _process(delta: float) -> void:
 		_refresh_stat_card()
 		return
 	_move(delta)
+	_note_waypoint_visit()
 	Game.walk_outside_combat(delta, true)
 	_tick_poses()
 	_tick_status()
@@ -1303,6 +1307,7 @@ func _end_fight(kind: String) -> void:
 	elif kind == "escape":
 		_show_result("You leave the fight.")
 	else:
+		_respawn_after_death()
 		_show_result("You fall in the ash.")
 	fight_panel.visible = false
 	if is_instance_valid(foe):
@@ -1312,6 +1317,164 @@ func _end_fight(kind: String) -> void:
 	_refresh_enemy_labels()
 	_refresh_selection()
 	write_save()
+
+
+func _waypoint_record(zone_id: String = "") -> Dictionary:
+	var record := zone_record if zone_id == "" or zone_id == Game.zone_id else Game.zone_record(zone_id)
+	var waypoint: Variant = record.get("waypoint", {})
+	if waypoint is Dictionary:
+		return waypoint
+	return {}
+
+
+func _waypoint_point(zone_id: String = "") -> Vector2:
+	var waypoint := _waypoint_record(zone_id)
+	return Vector2(float(waypoint.get("x", 220.0)), float(waypoint.get("y", 560.0)))
+
+
+func _waypoint_marks() -> Dictionary:
+	var marks := {}
+	Game._load_zone_data()
+	for zone_key in Game.zones_data.keys():
+		var zone_id := str(zone_key)
+		var waypoint := _waypoint_record(zone_id)
+		if waypoint.is_empty():
+			continue
+		marks[zone_id] = {
+			"name": str(waypoint.get("name", "Waypoint")),
+			"pos": Vector2(float(waypoint.get("x", 0.0)), float(waypoint.get("y", 0.0))),
+			"visited": Game.has_visited_waypoint(zone_id),
+		}
+	return marks
+
+
+func _build_waypoint() -> void:
+	var waypoint := _waypoint_record()
+	if waypoint.is_empty():
+		return
+	waypoint_node = Node2D.new()
+	waypoint_node.name = "Waypoint"
+	waypoint_node.position = _waypoint_point()
+	var body := Sprite2D.new()
+	body.name = "Body"
+	body.centered = false
+	body.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	body.texture = _waypoint_texture(Game.zone_id)
+	body.position = Vector2(-16, -40)
+	waypoint_node.add_child(body)
+	var label := Label.new()
+	label.name = "Name"
+	label.text = str(waypoint.get("name", "Waypoint"))
+	label.position = Vector2(-70, -64)
+	label.size = Vector2(140, 22)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", 14)
+	label.add_theme_color_override("font_color", Color("f4e2c4"))
+	waypoint_node.add_child(label)
+	$Actors.add_child(waypoint_node)
+
+
+func _waypoint_texture(zone_id: String) -> Texture2D:
+	var image := Image.create(32, 40, false, Image.FORMAT_RGBA8)
+	image.fill(Color(0, 0, 0, 0))
+	if zone_id == "frostfield":
+		_paint_ice_cairn(image)
+	elif zone_id == "jade_forest":
+		_paint_stone_shrine(image)
+	elif zone_id == "lantern_city":
+		_paint_street_lantern(image)
+	else:
+		_paint_charred_stump(image)
+	return ImageTexture.create_from_image(image)
+
+
+func _paint_rect(image: Image, rect: Rect2i, color: Color) -> void:
+	for y in range(rect.position.y, rect.position.y + rect.size.y):
+		for x in range(rect.position.x, rect.position.x + rect.size.x):
+			if x >= 0 and y >= 0 and x < image.get_width() and y < image.get_height():
+				image.set_pixel(x, y, color)
+
+
+func _paint_charred_stump(image: Image) -> void:
+	_paint_rect(image, Rect2i(10, 16, 12, 22), Color("3a2418"))
+	_paint_rect(image, Rect2i(8, 12, 16, 8), Color("2a1810"))
+	_paint_rect(image, Rect2i(12, 8, 8, 6), Color("1a100c"))
+	_paint_rect(image, Rect2i(14, 18, 4, 16), Color("5a3824"))
+
+
+func _paint_ice_cairn(image: Image) -> void:
+	_paint_rect(image, Rect2i(6, 28, 20, 8), Color("d8eef8"))
+	_paint_rect(image, Rect2i(9, 20, 14, 9), Color("b7d7ea"))
+	_paint_rect(image, Rect2i(12, 12, 8, 9), Color("eef8ff"))
+	_paint_rect(image, Rect2i(14, 8, 4, 5), Color("ffffff"))
+
+
+func _paint_stone_shrine(image: Image) -> void:
+	_paint_rect(image, Rect2i(8, 30, 16, 8), Color("6d6a62"))
+	_paint_rect(image, Rect2i(11, 16, 10, 15), Color("8d877c"))
+	_paint_rect(image, Rect2i(7, 12, 18, 5), Color("5c584f"))
+	_paint_rect(image, Rect2i(14, 20, 4, 6), Color("3f6b3a"))
+
+
+func _paint_street_lantern(image: Image) -> void:
+	_paint_rect(image, Rect2i(14, 16, 4, 22), Color("2c2a28"))
+	_paint_rect(image, Rect2i(10, 34, 12, 4), Color("3a3632"))
+	_paint_rect(image, Rect2i(9, 6, 14, 12), Color("f0c36a"))
+	_paint_rect(image, Rect2i(12, 8, 8, 8), Color("fff1b0"))
+	_paint_rect(image, Rect2i(8, 4, 16, 3), Color("4a4038"))
+
+
+func _note_waypoint_visit() -> void:
+	if player == null or in_fight or zone_changing:
+		return
+	if _waypoint_record().is_empty():
+		return
+	if player.position.distance_to(_waypoint_point()) <= WAYPOINT_REACH:
+		Game.mark_waypoint_visited(Game.zone_id)
+
+
+func _on_waypoint_activated(zone_id: String) -> void:
+	if not Game.has_visited_waypoint(zone_id):
+		return
+	_teleport_to_waypoint(zone_id)
+
+
+func _teleport_to_waypoint(zone_id: String) -> void:
+	var point := _waypoint_point(zone_id)
+	click_walking = false
+	_close_zone_map()
+	if zone_id == Game.zone_id:
+		if player != null:
+			player.position = point
+		Game.zone_position = point
+		write_save()
+		return
+	if not Game.zones_data.has(zone_id):
+		return
+	zone_changing = true
+	Game.zone_id = zone_id
+	Game.zone_position = point
+	if Game.class_id != "":
+		Game.save_game(point, false, state)
+	get_tree().change_scene_to_file("res://scenes/zone.tscn")
+
+
+func _zone_spawn() -> Vector2:
+	var spawn: Variant = zone_record.get("spawn", {})
+	if spawn is Dictionary:
+		return Vector2(float(spawn.get("x", 220.0)), float(spawn.get("y", 560.0)))
+	return Vector2(220, 560)
+
+
+func _respawn_after_death() -> void:
+	click_walking = false
+	Game.bind_class_hp()
+	Game.bind_class_mp()
+	Game.note_hp(Game.hp_max, Game.hp_max)
+	if player != null:
+		player.position = _zone_spawn()
+		player.modulate = Color(1, 1, 1)
+	Game.zone_position = _zone_spawn()
 
 
 func _show_result(text: String) -> void:
@@ -1353,6 +1516,7 @@ func _build_zone_map(root: Control) -> void:
 	zone_map = ZoneMapScript.new()
 	zone_map.name = "ZoneMap"
 	zone_map.visible = false
+	zone_map.waypoint_activated.connect(_on_waypoint_activated)
 	root.add_child(zone_map)
 	_bind_zone_map()
 
@@ -1365,6 +1529,7 @@ func _bind_zone_map() -> void:
 		title = Game.zone_id
 	zone_map.set_zone(map_texture, map_size, map_cols, map_rows, title)
 	zone_map.set_world(_world_map_entries(), Game.zone_id)
+	zone_map.set_waypoints(_waypoint_marks())
 
 
 func _world_map_entries() -> Array:
