@@ -645,6 +645,7 @@ func _process(delta: float) -> void:
 	_refresh_profile_xp_if_open()
 	_refresh_zone_map()
 	if in_fight:
+		_refresh_field_health_bars()
 		if state.is_empty():
 			return
 		var events: Array = rules.advance(state, delta)
@@ -684,6 +685,7 @@ func _move(delta: float) -> void:
 		y += 1.0
 	var moving := x != 0.0 or y != 0.0
 	var facing := Vector2(x, y)
+	var travel := facing
 	if moving:
 		click_walking = false
 	elif click_walking:
@@ -692,11 +694,12 @@ func _move(delta: float) -> void:
 			player.position = click_goal
 			click_walking = false
 		else:
-			facing = to_goal
+			travel = to_goal
+			facing = _click_facing(to_goal)
 			moving = true
 	if moving:
 		var speed := float(Game.class_def()["map_speed"])
-		var step := facing.normalized() * speed * delta
+		var step := travel.normalized() * speed * delta
 		if click_walking and step.length() >= player.position.distance_to(click_goal):
 			player.position = click_goal
 			click_walking = false
@@ -738,6 +741,7 @@ func _move(delta: float) -> void:
 			idle.frame = 0
 	_bob(moving)
 	_refresh_enemy_labels()
+	_refresh_field_health_bars()
 	var nearest := _nearest_foe()
 	var hp_line := _hp_line()
 	if str(state.get("phase", "")) == "victory" or str(state.get("phase", "")) == "escaped":
@@ -748,6 +752,53 @@ func _move(delta: float) -> void:
 	else:
 		hint.text = "%s\n%s\nLeft-click selects. Right-click moves. Arrows or WASD move. M opens the zone map. Esc opens the pause menu." % [_zone_hint(), hp_line]
 	_refresh_selection()
+
+
+func _field_health_bar(node: Node2D) -> ProgressBar:
+	var bar := node.get_node_or_null("FieldHealth") as ProgressBar
+	if bar != null:
+		return bar
+	bar = ProgressBar.new()
+	bar.name = "FieldHealth"
+	bar.show_percentage = false
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.custom_minimum_size = Vector2(44, 6)
+	bar.size = Vector2(44, 6)
+	bar.visible = false
+	node.add_child(bar)
+	return bar
+
+
+func _place_field_health_bar(node: Node2D, bar: ProgressBar) -> void:
+	var body: Sprite2D = node.get_node_or_null("Body")
+	var top := -8.0
+	if body != null:
+		top = body.position.y - 8.0
+	var label := node.get_node_or_null("Name") as Label
+	if label != null and label.visible:
+		top = minf(top, label.position.y - 8.0)
+	bar.position = Vector2(-22, top)
+
+
+func _refresh_field_health_bars() -> void:
+	var show := Game.get_field_health_bars() and not in_fight and player != null
+	if player != null:
+		Game.bind_class_hp()
+		var hero_bar := _field_health_bar(player)
+		hero_bar.max_value = maxf(float(Game.hp_max), 1.0)
+		hero_bar.value = clampf(float(Game.hp), 0.0, hero_bar.max_value)
+		hero_bar.visible = show
+		_place_field_health_bar(player, hero_bar)
+	for node in field_foes:
+		if node == null or not is_instance_valid(node):
+			continue
+		var record := _enemy_record(str(node.get_meta("enemy_id", "")))
+		var maximum := maxf(float(record.get("hp", 1)), 1.0)
+		var bar := _field_health_bar(node)
+		bar.max_value = maximum
+		bar.value = maximum
+		bar.visible = show
+		_place_field_health_bar(node, bar)
 
 
 func _bob(moving: bool) -> void:
@@ -1633,6 +1684,32 @@ func _facing_row(dir: Vector2) -> int:
 	var shifted := fposmod(dir.angle() + PI / 8.0, TAU)
 	var sector := mini(7, int(shifted / (TAU / 8.0)))
 	return FACING_ROWS[sector]
+
+
+# Click walking still heads for the exact point. Facing uses the eight-way
+# direction of that point, snapped onto a straight axis when the click is
+# mostly up, down, left, or right. A level click is rarely exactly level with
+# the feet, and the old facing treated any upward remainder as walking up.
+func _click_facing(to_goal: Vector2) -> Vector2:
+	match _facing_row(to_goal):
+		0:
+			return Vector2(0, 1)
+		1:
+			return Vector2(1, 1)
+		2:
+			return Vector2(1, 0)
+		3:
+			return Vector2(1, -1)
+		4:
+			return Vector2(0, -1)
+		5:
+			return Vector2(-1, -1)
+		6:
+			return Vector2(-1, 0)
+		7:
+			return Vector2(-1, 1)
+		_:
+			return to_goal
 
 
 func _pose_active(body: Sprite2D) -> bool:
