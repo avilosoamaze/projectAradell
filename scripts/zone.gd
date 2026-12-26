@@ -55,10 +55,19 @@ const FACING_ROWS: Array[int] = [2, 1, 0, 7, 6, 5, 4, 3]
 const PARTY_CASTS: Array[String] = [
 	"fire", "wildfire", "conflagration", "kindle", "cinder", "hex", "dispel",
 	"polymorph", "glower", "unhex", "image", "double", "echo", "redirect",
-	"mug", "bomb", "cat", "clone", "knife",
+	"mug", "bomb", "cat", "clone", "knife", "spark", "wisp",
 ]
+const SORCERESS_BASICS: Array[String] = ["ice_spike", "lightning", "spark_flame", "rock", "tornado"]
 var walk_clock := 0.0
 var battle_idle_clock := 0.0
+var last_basic_clip := ""
+var last_basic_sheet := ""
+var last_basic_origin := Vector2.ZERO
+var last_basic_dest := Vector2.ZERO
+var last_basic_fx: Sprite2D
+var sorceress_choices: Array[String] = []
+var thief_home := Vector2.ZERO
+var thief_returned := false
 var map_texture: Texture2D
 var zone_record: Dictionary = {}
 var zone_changing := false
@@ -94,6 +103,8 @@ func _ready() -> void:
 		_demo()
 	elif Game.battle_idle_test:
 		_battle_idle_test()
+	elif Game.basic_attack_test:
+		_basic_attack_test()
 	_fade_field_in()
 
 
@@ -1684,6 +1695,14 @@ func _spell_of(event: Dictionary) -> String:
 			return "wildfire"
 		"Cinder":
 			return "cinder"
+		"Cat":
+			return "cat"
+		"Knife":
+			return "knife"
+		"Spark":
+			return "spark"
+		"Wisp":
+			return "wisp"
 		"Conflagration":
 			return "conflagration"
 		"Burn":
@@ -1761,7 +1780,17 @@ func _present(event: Dictionary) -> void:
 
 func _present_hit(spell: String, target: String, element: String) -> void:
 	var caster := _caster_of(spell)
-	if spell == "fire" or spell == "wildfire" or spell == "cinder" or spell == "bomb":
+	if spell == "cinder":
+		_fire_mage_cinder(target)
+	elif spell == "cat":
+		_witch_cat(target)
+	elif spell == "wisp":
+		_voidling_spikes(target)
+	elif spell == "spark":
+		_sorceress_basic(target)
+	elif spell == "knife":
+		_thief_dagger(target)
+	elif spell == "fire" or spell == "wildfire" or spell == "bomb":
 		_flash(caster, Color(1.0, 0.78, 0.4))
 		_face_stand(caster, _actor_point(target))
 		_bolt(spell, _actor_point(caster) + Vector2(8, -10), _actor_point(target))
@@ -1769,7 +1798,7 @@ func _present_hit(spell: String, target: String, element: String) -> void:
 		_spawn_fx("conflagration", _actor_point(target), 0.55)
 	elif spell == "kindle":
 		_spawn_fx("kindle", _actor_point(target) + Vector2(12, 6), 0.32)
-	elif spell == "strike" or spell == "mug" or spell == "nip" or spell == "ash_wave" or spell == "bite" or spell == "cat" or spell == "clone" or spell == "knife":
+	elif spell == "strike" or spell == "mug" or spell == "nip" or spell == "ash_wave" or spell == "bite" or spell == "clone":
 		if spell == "clone":
 			_afterimages(caster)
 		_strike_pose(caster, _actor_point(target))
@@ -1780,6 +1809,71 @@ func _present_hit(spell: String, target: String, element: String) -> void:
 		tween.tween_property(slash, "position", _actor_point(target), 0.16)
 	elif element == "fire":
 		_bolt("fire", _actor_point(caster), _actor_point(target))
+
+
+func _hero_model_point() -> Vector2:
+	return _actor_point("hero")
+
+
+func _launch_from_hero(clip: String, sheet: String, target: String, life: float = 0.36) -> Sprite2D:
+	var start := _hero_model_point()
+	var dest := _actor_point(target if target != "" else "scavenger")
+	last_basic_clip = clip
+	last_basic_sheet = sheet
+	last_basic_origin = start
+	last_basic_dest = dest
+	var sprite := _spawn_fx(sheet, start, life)
+	sprite.scale = Vector2(2, 2)
+	sprite.set_meta("basic_clip", clip)
+	last_basic_fx = sprite
+	var tween := create_tween()
+	tween.tween_property(sprite, "position", dest, life * 0.72)
+	return sprite
+
+
+func _fire_mage_cinder(target: String) -> void:
+	_flash("hero", Color(1.0, 0.78, 0.4))
+	var snap := _spawn_fx("snap", _hero_model_point(), 0.18)
+	snap.scale = Vector2(2, 2)
+	_launch_from_hero("cinder", "cinder", target, 0.4)
+
+
+func _witch_cat(target: String) -> void:
+	_flash("hero", Color(0.92, 0.7, 0.4))
+	_launch_from_hero("cat", "cat", target, 0.46)
+
+
+func _voidling_spikes(target: String) -> void:
+	_flash("hero", Color(0.72, 0.48, 1.0))
+	var spikes := _launch_from_hero("spikes", "spikes", target, 0.4)
+	spikes.scale = Vector2(1.4, 2.0)
+	var grow := create_tween()
+	grow.tween_property(spikes, "scale", Vector2(2.6, 2.0), 0.22)
+
+
+func _sorceress_basic(target: String) -> void:
+	var choice := SORCERESS_BASICS[randi() % SORCERESS_BASICS.size()]
+	sorceress_choices.append(choice)
+	_flash("hero", Color(0.7, 0.82, 1.0))
+	_launch_from_hero("spark", choice, target, 0.42)
+
+
+func _thief_dagger(target: String) -> void:
+	thief_home = player.position
+	thief_returned = false
+	var enemy := _combat_node(target if target != "" else "scavenger")
+	var enemy_pos := enemy.position if enemy != null else foe.position
+	var stand_off := -34.0 if enemy_pos.x >= player.position.x else 34.0
+	player.position = Vector2(enemy_pos.x + stand_off, enemy_pos.y)
+	_flash("hero", Color(0.86, 0.86, 0.9))
+	_launch_from_hero("knife", "dagger", target, 0.22)
+	var back := create_tween()
+	back.tween_interval(0.24)
+	back.tween_callback(func() -> void:
+		if player != null and is_instance_valid(player):
+			player.position = thief_home
+		thief_returned = true
+	)
 
 
 func _cast_on(spell: String, caster: String, target: String) -> Sprite2D:
@@ -2200,3 +2294,151 @@ func _battle_idle_test() -> void:
 	else:
 		print("BATTLE_IDLE_TEST_FAIL ", failures.size())
 		get_tree().quit(1)
+
+
+func _ready_basic_turn() -> void:
+	state["phase"] = "fight"
+	state["waiting_on"] = "hero"
+	state["combatants"]["hero"]["ready"] = true
+	state["combatants"]["hero"]["gauge"] = 100.0
+	state["combatants"]["scavenger"]["hp"] = 400
+	state["combatants"]["scavenger"]["alive"] = true
+	if foe != null and is_instance_valid(foe):
+		foe.modulate = Color(1, 1, 1)
+
+
+func _basic_attack_test() -> void:
+	preview_driving = true
+	await get_tree().process_frame
+	var failures: PackedStringArray = []
+	var target: Node2D = foe
+	if target == null and not field_foes.is_empty():
+		target = field_foes[0]
+	if target == null:
+		print("BASIC_ATTACK_TEST_FAIL no enemy")
+		get_tree().quit(1)
+		return
+	var cases := [
+		{"class_id": "fire_mage", "ability": "cinder", "clip": "cinder", "sheet": "cinder"},
+		{"class_id": "witch", "ability": "cat", "clip": "cat", "sheet": "cat"},
+		{"class_id": "voidling", "ability": "wisp", "clip": "spikes", "sheet": "spikes"},
+		{"class_id": "thief", "ability": "knife", "clip": "knife", "sheet": "dagger"},
+	]
+	for side in ["right", "left"]:
+		for row in cases:
+			var line := await _check_basic_travel(target, str(row["class_id"]), str(row["ability"]), str(row["clip"]), str(row["sheet"]), side)
+			if line.begins_with("OK "):
+				print("BASIC_ATTACK_OK ", line.substr(3))
+			else:
+				failures.append(line)
+				print("BASIC_ATTACK_FAIL ", line)
+	var seen := {}
+	for _i in 40:
+		var spark_line := await _check_basic_travel(target, "sorceress", "spark", "spark", "", "right")
+		if spark_line.begins_with("OK "):
+			seen[last_basic_sheet] = true
+			print("BASIC_ATTACK_OK ", spark_line.substr(3))
+		else:
+			failures.append(spark_line)
+			print("BASIC_ATTACK_FAIL ", spark_line)
+	var spark_left := await _check_basic_travel(target, "sorceress", "spark", "spark", "", "left")
+	if spark_left.begins_with("OK "):
+		seen[last_basic_sheet] = true
+		print("BASIC_ATTACK_OK ", spark_left.substr(3))
+	else:
+		failures.append(spark_left)
+		print("BASIC_ATTACK_FAIL ", spark_left)
+	var missing: PackedStringArray = []
+	for choice in SORCERESS_BASICS:
+		if not seen.has(choice):
+			missing.append(choice)
+	if missing.is_empty():
+		print("BASIC_ATTACK_OK sorceress choices ", str(seen.keys()))
+	else:
+		failures.append("sorceress missing %s saw %s" % [str(missing), str(seen.keys())])
+		print("BASIC_ATTACK_FAIL sorceress missing ", missing, " saw ", seen.keys())
+	# Illusionist stays on the old clone hit. No new signature clip.
+	Game.class_id = "illusionist"
+	Game.bind_class_hp()
+	in_fight = false
+	_set_body("hero", "illusionist")
+	foe = target
+	player.position = target.position + Vector2(-96, 0)
+	start_fight()
+	_ready_basic_turn()
+	last_basic_clip = ""
+	var clone_result: Dictionary = rules.act(state, "hero", "clone", ["scavenger"], {})
+	_play(clone_result.get("events", []))
+	await get_tree().process_frame
+	if last_basic_clip == "":
+		print("BASIC_ATTACK_OK illusionist unchanged")
+	else:
+		failures.append("illusionist clip %s" % last_basic_clip)
+		print("BASIC_ATTACK_FAIL illusionist clip ", last_basic_clip)
+	_end_fight("escape")
+	if failures.is_empty():
+		print("BASIC_ATTACK_TEST_OK")
+		get_tree().quit(0)
+	else:
+		print("BASIC_ATTACK_TEST_FAIL ", failures.size())
+		get_tree().quit(1)
+
+
+func _check_basic_travel(target: Node2D, class_id: String, ability: String, clip: String, sheet: String, side: String) -> String:
+	Game.class_id = class_id
+	Game.bind_class_hp()
+	Game.bind_class_mp()
+	in_fight = false
+	_set_body("hero", class_id)
+	foe = target
+	if side == "right":
+		player.position = target.position + Vector2(-120, 0)
+	else:
+		player.position = target.position + Vector2(120, 0)
+	var home := player.position
+	start_fight()
+	await get_tree().process_frame
+	var body: Sprite2D = player.get_node("Body")
+	var idle_ok := bool(body.get_meta("battle_idle", false))
+	_ready_basic_turn()
+	last_basic_clip = ""
+	last_basic_sheet = ""
+	thief_returned = false
+	var result: Dictionary = rules.act(state, "hero", ability, ["scavenger"], {})
+	if not bool(result.get("ok", false)):
+		_end_fight("escape")
+		return "%s %s act failed %s" % [class_id, side, str(result.get("error", ""))]
+	_play(result.get("events", []))
+	await get_tree().process_frame
+	var origin := last_basic_origin
+	var dest := last_basic_dest
+	var model := _hero_model_point()
+	var started_at_hero := origin.distance_to(model) <= 2.0
+	if class_id == "thief":
+		started_at_hero = origin.distance_to(_hero_model_point()) <= 2.0 and player.position.distance_to(home) > 20.0
+	var toward := dest.distance_to(origin) > 8.0
+	var moved := false
+	if last_basic_fx != null and is_instance_valid(last_basic_fx):
+		var first := last_basic_fx.position
+		await get_tree().create_timer(0.12).timeout
+		if last_basic_fx != null and is_instance_valid(last_basic_fx):
+			var later := last_basic_fx.position
+			moved = later.distance_to(dest) < first.distance_to(dest) - 1.0
+		else:
+			moved = first.distance_to(origin) <= 2.0
+	var sheet_ok := sheet == "" or last_basic_sheet == sheet
+	if class_id == "sorceress":
+		sheet_ok = SORCERESS_BASICS.has(last_basic_sheet)
+	var returned := true
+	if class_id == "thief":
+		var deadline := Time.get_ticks_msec() + 600
+		while not thief_returned and Time.get_ticks_msec() < deadline:
+			await get_tree().process_frame
+		returned = thief_returned and player.position.distance_to(home) <= 1.0
+	var idle_after := bool((player.get_node("Body") as Sprite2D).get_meta("battle_idle", false))
+	_end_fight("escape")
+	await get_tree().process_frame
+	var summary := "%s enemy_on_%s clip=%s sheet=%s origin=%s dest=%s" % [class_id, side, last_basic_clip, last_basic_sheet, str(origin), str(dest)]
+	if idle_ok and idle_after and last_basic_clip == clip and sheet_ok and started_at_hero and toward and moved and returned:
+		return "OK " + summary
+	return "%s idle=%s/%s clip=%s sheet_ok=%s start=%s toward=%s moved=%s return=%s" % [summary, idle_ok, idle_after, last_basic_clip, sheet_ok, started_at_hero, toward, moved, returned]

@@ -20,3 +20,13 @@ Battle idle
 - When a battle starts, Fire Mage, Illusionist, Witch, Thief, Sorceress, and Voidling play idle battle animations from the linked sheet. These are idle animations only, not attacks or other actions.
 - The character faces right when the enemy is to the right, and faces left when the enemy is to the left, using the matching frames from that sheet.
 - White backgrounds were removed from the idle frames. Field walking art is unchanged.
+
+Basic attacks
+- These clips play for the free basic attacks only. They do not cost MP. Battle idle animations stay in place.
+- Each free basic attack starts at the character's model, wherever that character is standing, and travels toward the enemy target.
+- Fire Mage: he snaps his fingers and the flame goes toward the enemy.
+- Witch: her cat moves toward the enemy target and attacks.
+- Voidling: his armor extends with spikes to hit the enemy target.
+- Sorceress: her basic attack randomly launches an ice spike, a lightning bolt, a flame, a rock, or a tornado.
+- Thief: he speedily blinks to the enemy for a quick dagger attack, then returns to his previous position.
+- The Illusionist's basic attack was not changed.

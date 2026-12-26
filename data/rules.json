@@ -214,7 +214,7 @@
       "amount": "cinder",
       "element": "",
       "area": false,
-      "summary": "Her cat attacks one enemy. No MP. The Witch's free basic attack."
+      "summary": "Her cat moves to one enemy and attacks. No MP. The Witch's free basic attack."
     },
     "clone": {
       "name": "Clone",
@@ -238,7 +238,7 @@
       "amount": "cinder",
       "element": "",
       "area": false,
-      "summary": "A knife attack against one enemy. No MP. The Thief's free basic attack."
+      "summary": "He blinks to one enemy, strikes with a dagger, and returns. No MP. The Thief's free basic attack."
     },
     "spark": {
       "name": "Spark",
@@ -250,7 +250,7 @@
       "amount": "cinder",
       "element": "",
       "area": false,
-      "summary": "The Sorceress's free basic attack. A spark hits one enemy. No MP. Placeholder."
+      "summary": "The Sorceress's free basic attack. She launches an ice spike, lightning bolt, flame, rock, or tornado at one enemy. No MP."
     },
     "bolt": {
       "name": "Bolt",
@@ -295,7 +295,7 @@
       "amount": "cinder",
       "element": "",
       "area": false,
-      "summary": "The Voidling's free basic attack. A wisp hits one enemy. No MP. Placeholder."
+      "summary": "The Voidling's free basic attack. His armor extends with spikes and hits one enemy. No MP."
     },
     "hollow": {
       "name": "Hollow",
