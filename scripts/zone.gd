@@ -770,8 +770,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _hp_line() -> String:
 	Game.bind_class_hp()
-	var line := "Lv %d   HP %d/%d" % [Game.level, Game.hp, Game.hp_max]
-	if Game.hp < Game.hp_max:
+	Game.bind_class_mp()
+	var line := "Lv %d   HP %d/%d   MP %d/%d" % [Game.level, Game.hp, Game.hp_max, Game.mp, Game.mp_max]
+	if Game.hp < Game.hp_max or Game.mp < Game.mp_max:
 		line += "  ·  recovering"
 	return line
 

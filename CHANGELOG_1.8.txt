@@ -1,5 +1,5 @@
 Version 1.8
-Polymorph
+Polymorph and post-battle recovery
 
 - This version starts from version 1.7 commit 350151df0484d257877e8aa606bdfb99966394ca.
 - Polymorph is visual only. It changes the enemy into a different animal, chosen at random from toad, sheep, chicken, rat, or crab. You do not pick the animal.
@@ -10,3 +10,8 @@ Polymorph
 - A polymorphed enemy stays killable. If it dies while polymorphed, it dies. If it dies in its normal form, it dies.
 - A killed polymorphed enemy stays dead. It does not respawn as a rat or any other form, and it does not return at full HP.
 - When Polymorph ends, the display returns to the original enemy's single HP bar at the HP that carried out of the form.
+
+Post-battle recovery
+- After a fight is done, MP regenerates back to max the same way HP already does: over 2.5 seconds, whether the character walks or stands still.
+- HP regeneration after a fight is unchanged. If HP is already full, MP still recovers.
+- The field HP line also shows MP, and it says recovering while HP or MP is below max.

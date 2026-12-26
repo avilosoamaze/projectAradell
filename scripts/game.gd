@@ -24,7 +24,7 @@ var active_save_path := ""
 ## -1 until a class is chosen. Combat writes the real value; escape does not heal it.
 var hp := -1
 var hp_max := -1
-## -1 until a class is chosen. Combat writes MP; the field keeps it between fights.
+## -1 until a class is chosen. Combat writes MP. After a fight, MP recovers like HP.
 var mp := -1
 var mp_max := -1
 ## Characters start at level 1. The zone shows this; it is not sent by the client.
@@ -41,11 +41,13 @@ var walk_regen := 0.0
 var hp_fraction := 0.0
 ## HP when the last fight ended. Recovery fills from this value to full.
 var regen_from_hp := -1
+## MP when the last fight ended. Recovery fills from this value to full.
+var regen_from_mp := -1
 ## Last field position and cleared encounters (restored when continuing).
 var zone_id := ZONE_WASTELAND
 var zone_position := Vector2(220, 560)
 var defeated_foes: Array = []
-## After a fight, HP restores to full over this many seconds.
+## After a fight, HP and MP restore to full over this many seconds.
 const POST_BATTLE_REGEN_SECONDS := 2.5
 
 
@@ -162,6 +164,8 @@ func note_mp(current: int, maximum: int) -> void:
 	mp_max = maxi(maximum, 1)
 	var before := mp
 	mp = clampi(current, 0, mp_max)
+	walk_regen = 0.0
+	regen_from_mp = mp
 	if mp != before:
 		request_immediate_save()
 
@@ -239,28 +243,40 @@ func clear_hp() -> void:
 	walk_regen = 0.0
 	hp_fraction = 0.0
 	regen_from_hp = -1
+	regen_from_mp = -1
 	zone_id = ZONE_WASTELAND
 	zone_position = Vector2(220, 560)
 	defeated_foes = []
 
 
-## After a fight, HP restores to full over POST_BATTLE_REGEN_SECONDS, whether
-## the player walks or stands still. This never runs during a fight.
+## After a fight, HP and MP restore to full over POST_BATTLE_REGEN_SECONDS,
+## whether the player walks or stands still. This never runs during a fight.
 func walk_outside_combat(delta: float, _moving: bool = true) -> void:
-	if hp < 0 or hp_max <= 0 or hp >= hp_max:
+	var hp_needs := hp >= 0 and hp_max > 0 and hp < hp_max
+	var mp_needs := mp >= 0 and mp_max > 0 and mp < mp_max
+	if not hp_needs and not mp_needs:
 		return
-	if regen_from_hp < 0:
+	if hp_needs and regen_from_hp < 0:
 		regen_from_hp = hp
+	if mp_needs and regen_from_mp < 0:
+		regen_from_mp = mp
 	walk_regen += delta
 	var span := maxf(POST_BATTLE_REGEN_SECONDS, 0.001)
 	var t := clampf(walk_regen / span, 0.0, 1.0)
-	var filled := int(round(lerpf(float(regen_from_hp), float(hp_max), t)))
-	var before := hp
-	hp = clampi(filled, 0, hp_max)
-	if t >= 1.0:
-		hp = hp_max
-		hp_fraction = 0.0
-	if hp != before:
+	var before_hp := hp
+	var before_mp := mp
+	if hp_needs:
+		var filled_hp := int(round(lerpf(float(regen_from_hp), float(hp_max), t)))
+		hp = clampi(filled_hp, 0, hp_max)
+		if t >= 1.0:
+			hp = hp_max
+			hp_fraction = 0.0
+	if mp_needs:
+		var filled_mp := int(round(lerpf(float(regen_from_mp), float(mp_max), t)))
+		mp = clampi(filled_mp, 0, mp_max)
+		if t >= 1.0:
+			mp = mp_max
+	if hp != before_hp or mp != before_mp:
 		request_immediate_save()
 
 
@@ -282,6 +298,40 @@ func test_walk_regen() -> String:
 	walk_outside_combat(5.0, true)
 	if hp != 90:
 		return "regen passed full"
+	hp = 90
+	hp_max = 90
+	mp = 8
+	mp_max = 42
+	walk_regen = 0.0
+	regen_from_mp = 8
+	walk_outside_combat(1.0, false)
+	if hp != 90:
+		return "full hp changed while mp recovered"
+	if mp <= 8 or mp >= 42:
+		return "standing still did not start mp recovery"
+	walk_outside_combat(1.5, true)
+	if mp != 42:
+		return "mp recovery did not fill in about 2.5 seconds: %d" % mp
+	if hp != 90:
+		return "hp left full during mp recovery"
+	mp = 41
+	regen_from_mp = 41
+	walk_regen = 0.0
+	walk_outside_combat(5.0, true)
+	if mp != 42:
+		return "mp regen passed full"
+	hp = 10
+	hp_max = 90
+	mp = 8
+	mp_max = 42
+	walk_regen = 0.0
+	regen_from_hp = 10
+	regen_from_mp = 8
+	walk_outside_combat(2.5, false)
+	if hp != 90:
+		return "shared recovery did not fill hp: %d" % hp
+	if mp != 42:
+		return "shared recovery did not fill mp: %d" % mp
 	return ""
 
 
@@ -393,6 +443,7 @@ func save_game(position: Vector2, in_fight: bool, combat_state: Dictionary) -> b
 		"walk_regen": walk_regen,
 		"hp_fraction": hp_fraction,
 		"regen_from_hp": regen_from_hp,
+		"regen_from_mp": regen_from_mp,
 		"inventory": inventory.duplicate(true),
 		"zone_id": zone_id,
 		"zone_name": zone_display_name(),
@@ -443,6 +494,7 @@ func _parse_save_dictionary(data: Dictionary) -> bool:
 	walk_regen = float(data.get("walk_regen", 0.0))
 	hp_fraction = float(data.get("hp_fraction", 0.0))
 	regen_from_hp = int(data.get("regen_from_hp", hp))
+	regen_from_mp = int(data.get("regen_from_mp", mp))
 	inventory = (data.get("inventory", []) as Array).duplicate(true)
 	zone_id = str(data.get("zone_id", ZONE_WASTELAND))
 	zone_position = Vector2(float(data.get("position_x", 220.0)), float(data.get("position_y", 560.0)))
@@ -543,6 +595,7 @@ func test_save_roundtrip() -> String:
 	walk_regen = 1.0
 	hp_fraction = 0.25
 	regen_from_hp = 44
+	regen_from_mp = 12
 	inventory = ["potion"]
 	defeated_foes = ["vermin_1"]
 	zone_position = Vector2(100, 200)
@@ -572,7 +625,7 @@ func test_save_roundtrip() -> String:
 		_restore_runtime(backup)
 		delete_save_at(test_path)
 		return "delete confirmation ignored capitals"
-	if absf(walk_regen - 1.0) > 0.001 or absf(hp_fraction - 0.25) > 0.001 or regen_from_hp != 44:
+	if absf(walk_regen - 1.0) > 0.001 or absf(hp_fraction - 0.25) > 0.001 or regen_from_hp != 44 or regen_from_mp != 12:
 		_restore_runtime(backup)
 		delete_save_at(test_path)
 		return "regen timers mismatched"
@@ -696,6 +749,7 @@ func _snapshot_runtime() -> Dictionary:
 		"walk_regen": walk_regen,
 		"hp_fraction": hp_fraction,
 		"regen_from_hp": regen_from_hp,
+		"regen_from_mp": regen_from_mp,
 		"zone_id": zone_id,
 		"zone_position": zone_position,
 		"defeated_foes": defeated_foes.duplicate(),
@@ -719,6 +773,7 @@ func _restore_runtime(snap: Dictionary) -> void:
 	walk_regen = float(snap["walk_regen"])
 	hp_fraction = float(snap["hp_fraction"])
 	regen_from_hp = int(snap.get("regen_from_hp", hp))
+	regen_from_mp = int(snap.get("regen_from_mp", mp))
 	zone_id = str(snap["zone_id"])
 	zone_position = snap["zone_position"]
 	defeated_foes = (snap["defeated_foes"] as Array).duplicate()
