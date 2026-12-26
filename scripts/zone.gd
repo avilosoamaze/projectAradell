@@ -48,6 +48,8 @@ var textures := {}
 const WALK_COLUMNS := 4
 const WALK_ROWS := 8
 const WALK_SHEETS: Array[String] = ["fire_mage", "witch", "illusionist", "thief", "sorceress", "voidling"]
+const BATTLE_IDLE_FRAMES := 4
+const BATTLE_IDLE_FPS := 6.0
 # Sheet rows, matching tools/build_animations.py: S SE E NE N NW W SW.
 const FACING_ROWS: Array[int] = [2, 1, 0, 7, 6, 5, 4, 3]
 const PARTY_CASTS: Array[String] = [
@@ -56,6 +58,7 @@ const PARTY_CASTS: Array[String] = [
 	"mug", "bomb", "cat", "clone", "knife",
 ]
 var walk_clock := 0.0
+var battle_idle_clock := 0.0
 var map_texture: Texture2D
 var zone_record: Dictionary = {}
 var zone_changing := false
@@ -89,6 +92,8 @@ func _ready() -> void:
 		_anim_preview()
 	elif Game.demo:
 		_demo()
+	elif Game.battle_idle_test:
+		_battle_idle_test()
 	_fade_field_in()
 
 
@@ -356,6 +361,7 @@ func _apply_sprite(body: Sprite2D, sprite_id: String) -> void:
 	# while crossing from one screen of the map to the next.
 	body.set_meta("sprite_id", sprite_id)
 	body.set_meta("showing_back", false)
+	body.set_meta("battle_idle", false)
 	body.texture = _tex(sprite_id)
 	body.hframes = 3 if WALK_SHEETS.has(sprite_id) else 1
 	body.vframes = 1
@@ -618,6 +624,7 @@ func _process(delta: float) -> void:
 		_play(events)
 		_refresh_gauges()
 		_bob(false)
+		_tick_battle_idle(delta)
 		_tick_poses()
 		_tick_status()
 		return
@@ -791,6 +798,7 @@ func start_fight() -> void:
 	mode = "wait_gauge"
 	_dismiss_banner()
 	_set_body("hero", str(Game.class_def()["sprite"]))
+	_show_battle_idle()
 	_set_body("scavenger", sprite_id)
 	_play(rules.advance(state, 0.0))
 	_refresh_gauges()
@@ -1043,6 +1051,8 @@ func _end_fight(kind: String) -> void:
 	fight_panel.visible = false
 	if is_instance_valid(foe):
 		foe.modulate = Color(1, 1, 1)
+	if Game.class_id != "":
+		_set_body("hero", str(Game.class_def()["sprite"]))
 	write_save()
 
 
@@ -1522,6 +1532,59 @@ func _set_body(id: String, sprite_id: String) -> void:
 	var body: Sprite2D = node.get_node("Body")
 	_apply_sprite(body, sprite_id)
 	body.modulate = Color(0.62, 0.82, 1.0, 0.9) if id.begins_with("image_") else Color(1, 1, 1)
+	if id == "hero" and in_fight:
+		_show_battle_idle()
+
+
+func _battle_idle_faces_right() -> bool:
+	if player == null or foe == null or not is_instance_valid(foe):
+		return true
+	return foe.position.x >= player.position.x
+
+
+func _show_battle_idle() -> void:
+	if player == null or Game.class_id == "":
+		return
+	var body: Sprite2D = player.get_node("Body")
+	var sprite_id := str(Game.class_def()["sprite"])
+	var tex := _tex_path("res://art/sprites/battle_idle/%s.png" % sprite_id)
+	if tex == null:
+		return
+	body.texture = tex
+	body.hframes = BATTLE_IDLE_FRAMES * 2
+	body.vframes = 1
+	body.flip_h = false
+	body.offset = Vector2.ZERO
+	body.set_meta("sprite_id", sprite_id)
+	body.set_meta("showing_back", false)
+	body.set_meta("rear_row", -1)
+	body.set_meta("side_row", -1)
+	body.set_meta("diag_row", -1)
+	body.set_meta("battle_idle", true)
+	var faces_right := _battle_idle_faces_right()
+	body.set_meta("battle_face_right", faces_right)
+	battle_idle_clock = 0.0
+	body.frame = BATTLE_IDLE_FRAMES if faces_right else 0
+	var size := _frame_size(body)
+	body.position = Vector2(-size.x * body.scale.x * 0.5, -size.y * body.scale.y)
+	var label: Label = player.get_node_or_null("Name")
+	if label != null:
+		label.position = Vector2(-60, -size.y - 28)
+
+
+func _tick_battle_idle(delta: float) -> void:
+	if player == null:
+		return
+	var body: Sprite2D = player.get_node_or_null("Body")
+	if body == null or not bool(body.get_meta("battle_idle", false)):
+		return
+	var faces_right := _battle_idle_faces_right()
+	if bool(body.get_meta("battle_face_right", true)) != faces_right:
+		body.set_meta("battle_face_right", faces_right)
+		battle_idle_clock = 0.0
+	battle_idle_clock += delta
+	var base := BATTLE_IDLE_FRAMES if faces_right else 0
+	body.frame = base + (int(battle_idle_clock * BATTLE_IDLE_FPS) % BATTLE_IDLE_FRAMES)
 
 
 func _actor_point(id: String) -> Vector2:
@@ -2073,3 +2136,67 @@ func _demo() -> void:
 		await get_tree().process_frame
 		await Game.shot("cinder")
 	get_tree().quit()
+
+
+func _battle_idle_test() -> void:
+	preview_driving = true
+	await get_tree().process_frame
+	var failures: PackedStringArray = []
+	var target: Node2D = foe
+	if target == null and not field_foes.is_empty():
+		target = field_foes[0]
+	if target == null:
+		print("BATTLE_IDLE_TEST_FAIL no enemy")
+		get_tree().quit(1)
+		return
+	for class_id in WALK_SHEETS:
+		Game.class_id = class_id
+		Game.bind_class_hp()
+		Game.bind_class_mp()
+		in_fight = false
+		_set_body("hero", class_id)
+		for side in ["right", "left"]:
+			foe = target
+			if side == "right":
+				player.position = target.position + Vector2(-96, 0)
+			else:
+				player.position = target.position + Vector2(96, 0)
+			start_fight()
+			await get_tree().process_frame
+			var body: Sprite2D = player.get_node("Body")
+			var want_right: bool = side == "right"
+			var sheet := "res://art/sprites/battle_idle/%s.png" % class_id
+			var tex := _tex_path(sheet)
+			var frame := body.frame
+			var facing_ok := bool(body.get_meta("battle_idle", false)) and body.texture == tex and body.hframes == BATTLE_IDLE_FRAMES * 2
+			if want_right:
+				facing_ok = facing_ok and bool(body.get_meta("battle_face_right", false)) and frame >= BATTLE_IDLE_FRAMES
+			else:
+				facing_ok = facing_ok and not bool(body.get_meta("battle_face_right", true)) and frame < BATTLE_IDLE_FRAMES
+			var seen := {frame: true}
+			var until := Time.get_ticks_msec() + 500
+			while Time.get_ticks_msec() < until:
+				await get_tree().process_frame
+				seen[body.frame] = true
+			var animated := seen.size() >= 2
+			var stayed := true
+			for shown in seen.keys():
+				var shown_frame := int(shown)
+				if want_right and shown_frame < BATTLE_IDLE_FRAMES:
+					stayed = false
+				if not want_right and shown_frame >= BATTLE_IDLE_FRAMES:
+					stayed = false
+			var line := "%s enemy_on_%s frame=%d frames=%s" % [class_id, side, frame, str(seen.keys())]
+			if facing_ok and animated and stayed:
+				print("BATTLE_IDLE_OK ", line)
+			else:
+				failures.append(line)
+				print("BATTLE_IDLE_FAIL ", line)
+			_end_fight("escape")
+			await get_tree().process_frame
+	if failures.is_empty():
+		print("BATTLE_IDLE_TEST_OK")
+		get_tree().quit(0)
+	else:
+		print("BATTLE_IDLE_TEST_FAIL ", failures.size())
+		get_tree().quit(1)

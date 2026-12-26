@@ -15,3 +15,8 @@ Post-battle recovery
 - After a fight is done, MP regenerates back to max the same way HP already does: over 2.5 seconds, whether the character walks or stands still.
 - HP regeneration after a fight is unchanged. If HP is already full, MP still recovers.
 - The field HP line also shows MP, and it says recovering while HP or MP is below max.
+
+Battle idle
+- When a battle starts, Fire Mage, Illusionist, Witch, Thief, Sorceress, and Voidling play idle battle animations from the linked sheet. These are idle animations only, not attacks or other actions.
+- The character faces right when the enemy is to the right, and faces left when the enemy is to the left, using the matching frames from that sheet.
+- White backgrounds were removed from the idle frames. Field walking art is unchanged.

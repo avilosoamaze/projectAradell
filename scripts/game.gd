@@ -18,6 +18,7 @@ var inventory: Array = []
 var demo := false
 var hot_reload_preview := false
 var anim_preview := false
+var battle_idle_test := false
 var shot_dir := "/tmp/aradell-shots"
 ## Path for the active character's save file. Empty until create or load picks one.
 var active_save_path := ""
@@ -59,6 +60,7 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	demo = args.has("--demo")
 	anim_preview = args.has("--anim-preview")
+	battle_idle_test = args.has("--battle-idle-test")
 	var class_flag := args.find("--class")
 	if class_flag >= 0 and class_flag + 1 < args.size():
 		class_id = str(args[class_flag + 1])
