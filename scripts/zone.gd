@@ -684,6 +684,7 @@ func _move(delta: float) -> void:
 		y += 1.0
 	var moving := x != 0.0 or y != 0.0
 	var facing := Vector2(x, y)
+	var travel := facing
 	if moving:
 		click_walking = false
 	elif click_walking:
@@ -692,11 +693,12 @@ func _move(delta: float) -> void:
 			player.position = click_goal
 			click_walking = false
 		else:
-			facing = to_goal
+			travel = to_goal
+			facing = _click_facing(to_goal)
 			moving = true
 	if moving:
 		var speed := float(Game.class_def()["map_speed"])
-		var step := facing.normalized() * speed * delta
+		var step := travel.normalized() * speed * delta
 		if click_walking and step.length() >= player.position.distance_to(click_goal):
 			player.position = click_goal
 			click_walking = false
@@ -1633,6 +1635,32 @@ func _facing_row(dir: Vector2) -> int:
 	var shifted := fposmod(dir.angle() + PI / 8.0, TAU)
 	var sector := mini(7, int(shifted / (TAU / 8.0)))
 	return FACING_ROWS[sector]
+
+
+# Click walking still heads for the exact point. Facing uses the eight-way
+# direction of that point, snapped onto a straight axis when the click is
+# mostly up, down, left, or right. A level click is rarely exactly level with
+# the feet, and the old facing treated any upward remainder as walking up.
+func _click_facing(to_goal: Vector2) -> Vector2:
+	match _facing_row(to_goal):
+		0:
+			return Vector2(0, 1)
+		1:
+			return Vector2(1, 1)
+		2:
+			return Vector2(1, 0)
+		3:
+			return Vector2(1, -1)
+		4:
+			return Vector2(0, -1)
+		5:
+			return Vector2(-1, -1)
+		6:
+			return Vector2(-1, 0)
+		7:
+			return Vector2(-1, 1)
+		_:
+			return to_goal
 
 
 func _pose_active(body: Sprite2D) -> bool:

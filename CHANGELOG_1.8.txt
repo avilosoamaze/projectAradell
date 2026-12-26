@@ -39,3 +39,4 @@ Click to move and select
 - Left-click selects. Left-clicking an enemy, such as a rat, shows that enemy's name and stats. Left-click does not move the character and does not start a fight.
 - Right-click an enemy that is close enough for its name to show, the same range where Z starts a fight, and the battle starts with that enemy, the same as pressing Z.
 - Right-click does not replace the selection display. A right-click on an enemy that is out of that range walks toward the click instead of starting a fight.
+- Right-click walking faces the click. A click to the left faces left, a click to the right faces right, a click up faces up, and a click down faces down, including clicks that are not exactly level with the character's feet.
