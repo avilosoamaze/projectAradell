@@ -26,11 +26,14 @@ var log_label: Label
 var gauge_box: VBoxContainer
 var banner: Label
 var stat_card: PanelContainer
+var stat_name: Label
+var stat_class: Label
 var stat_level: Label
 var stat_hp: Label
 var stat_mp: Label
 var stat_status: Label
 var stat_enemy: Label
+var stat_divider: ColorRect
 var summary: Label
 var profile_panel: PanelContainer
 var profile_from_menu := false
@@ -537,12 +540,17 @@ func _build_ui() -> void:
 	stat_card = PanelContainer.new()
 	stat_card.name = "StatCard"
 	stat_card.position = Vector2(16, 16)
-	stat_card.custom_minimum_size = Vector2(280, 196)
+	stat_card.custom_minimum_size = Vector2(280, 248)
 	stat_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(stat_card)
 	var stat_box := VBoxContainer.new()
 	stat_box.add_theme_constant_override("separation", 4)
 	stat_card.add_child(stat_box)
+	stat_name = _stat_line("Name")
+	preload("res://scripts/ui_theme.gd").apply_name_font(stat_name)
+	stat_box.add_child(stat_name)
+	stat_class = _stat_line("Class")
+	stat_box.add_child(stat_class)
 	stat_level = _stat_line("Level")
 	stat_box.add_child(stat_level)
 	stat_hp = _stat_line("HP")
@@ -552,6 +560,13 @@ func _build_ui() -> void:
 	stat_status = _stat_line("Status")
 	stat_status.visible = false
 	stat_box.add_child(stat_status)
+	stat_divider = ColorRect.new()
+	stat_divider.name = "StatDivider"
+	stat_divider.color = Color("c48a3a")
+	stat_divider.custom_minimum_size = Vector2(248, 2)
+	stat_divider.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stat_divider.visible = false
+	stat_box.add_child(stat_divider)
 	stat_enemy = Label.new()
 	stat_enemy.name = "SelectedEnemy"
 	stat_enemy.custom_minimum_size = Vector2(248, 72)
@@ -899,6 +914,18 @@ func _refresh_stat_card() -> void:
 		hp_max_now = int(hero.get("hp_max", hp_max_now))
 		mp_now = int(hero["mp"])
 		mp_max_now = int(hero.get("mp_max", mp_max_now))
+	var show_identity := Game.get_stat_card_name_class()
+	stat_name.visible = show_identity
+	stat_class.visible = show_identity
+	if show_identity:
+		stat_name.text = Game.hero_name
+		var class_name_text := ""
+		if Game.class_id != "":
+			class_name_text = str(Game.class_def().get("name", Game.class_id))
+		stat_class.text = class_name_text
+	else:
+		stat_name.text = ""
+		stat_class.text = ""
 	stat_level.text = "Level %d" % level_now
 	stat_hp.text = "HP %d/%d" % [hp_now, hp_max_now]
 	stat_mp.text = "MP %d/%d" % [mp_now, mp_max_now]
@@ -914,8 +941,12 @@ func _refresh_selection() -> void:
 		if selected_foe != null and not is_instance_valid(selected_foe):
 			selected_foe = null
 		stat_enemy.text = ""
+		if stat_divider != null:
+			stat_divider.visible = false
 		return
 	stat_enemy.text = _selection_text(selected_foe)
+	if stat_divider != null:
+		stat_divider.visible = true
 
 
 func _handle_left_click(event: InputEventMouseButton) -> void:
