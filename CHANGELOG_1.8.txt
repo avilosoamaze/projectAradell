@@ -20,6 +20,9 @@ Battle idle
 - When a battle starts, Fire Mage, Illusionist, Witch, Thief, Sorceress, and Voidling play idle battle animations from the linked sheet. These are idle animations only, not attacks or other actions.
 - The character faces right when the enemy is to the right, and faces left when the enemy is to the left, using the matching frames from that sheet.
 - White backgrounds were removed from the idle frames. Field walking art is unchanged.
+- Battle idle frames no longer have an outline. Entering battle shows the pixel character with no outline around it.
+- The last leftover outline pixels on the Witch, Thief, and Sorceress battle idle frames were removed. The Illusionist keeps the cyan rim that is already on the walking sprite.
+- Battle idle sprites stay the same size as the walking-around pixel animations and the previously designed pixel characters. The idle motion is unchanged.
 
 Basic attacks
 - These clips play for the free basic attacks only. They do not cost MP. Battle idle animations stay in place.

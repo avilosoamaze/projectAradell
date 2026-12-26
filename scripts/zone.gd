@@ -2232,6 +2232,41 @@ func _demo() -> void:
 	get_tree().quit()
 
 
+func _idle_white_outline_count(path: String) -> int:
+	var image := Image.new()
+	if image.load(path) != OK:
+		return 9999
+	var frames := BATTLE_IDLE_FRAMES * 2
+	var frame_w := image.get_width() / frames
+	var frame_h := image.get_height()
+	var count := 0
+	for frame_i in frames:
+		var origin_x := frame_i * frame_w
+		for y in frame_h:
+			for x in frame_w:
+				var px := origin_x + x
+				var color := image.get_pixel(px, y)
+				if color.a < 0.5:
+					continue
+				var edge := false
+				for offset in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+					var nx: int = x + offset.x
+					var ny: int = y + offset.y
+					if nx < 0 or ny < 0 or nx >= frame_w or ny >= frame_h:
+						edge = true
+						break
+					if image.get_pixel(origin_x + nx, ny).a < 0.5:
+						edge = true
+						break
+				if not edge:
+					continue
+				var mn := minf(color.r, minf(color.g, color.b))
+				var sat := maxf(color.r, maxf(color.g, color.b)) - mn
+				if mn >= 0.82 and sat <= 0.12:
+					count += 1
+	return count
+
+
 func _battle_idle_test() -> void:
 	preview_driving = true
 	await get_tree().process_frame
@@ -2249,6 +2284,11 @@ func _battle_idle_test() -> void:
 		Game.bind_class_mp()
 		in_fight = false
 		_set_body("hero", class_id)
+		var field_body: Sprite2D = player.get_node("Body")
+		var field_size := _frame_size(field_body)
+		var walk_tex := _tex_path("res://art/sprites/walk/%s.png" % class_id)
+		var walk_frame := Vector2(walk_tex.get_width() / float(WALK_COLUMNS), walk_tex.get_height() / float(WALK_ROWS))
+		var outline_count := _idle_white_outline_count("res://art/sprites/battle_idle/%s.png" % class_id)
 		for side in ["right", "left"]:
 			foe = target
 			if side == "right":
@@ -2267,6 +2307,9 @@ func _battle_idle_test() -> void:
 				facing_ok = facing_ok and bool(body.get_meta("battle_face_right", false)) and frame >= BATTLE_IDLE_FRAMES
 			else:
 				facing_ok = facing_ok and not bool(body.get_meta("battle_face_right", true)) and frame < BATTLE_IDLE_FRAMES
+			var idle_size := _frame_size(body)
+			var size_ok := is_equal_approx(idle_size.y, field_size.y) and is_equal_approx(idle_size.y, walk_frame.y) and is_equal_approx(idle_size.x, walk_frame.x)
+			var outline_ok := outline_count == 0
 			var seen := {frame: true}
 			var until := Time.get_ticks_msec() + 500
 			while Time.get_ticks_msec() < until:
@@ -2280,8 +2323,8 @@ func _battle_idle_test() -> void:
 					stayed = false
 				if not want_right and shown_frame >= BATTLE_IDLE_FRAMES:
 					stayed = false
-			var line := "%s enemy_on_%s frame=%d frames=%s" % [class_id, side, frame, str(seen.keys())]
-			if facing_ok and animated and stayed:
+			var line := "%s enemy_on_%s frame=%d frames=%s idle=%s field=%s walk=%s outline=%d" % [class_id, side, frame, str(seen.keys()), str(idle_size), str(field_size), str(walk_frame), outline_count]
+			if facing_ok and animated and stayed and size_ok and outline_ok:
 				print("BATTLE_IDLE_OK ", line)
 			else:
 				failures.append(line)
