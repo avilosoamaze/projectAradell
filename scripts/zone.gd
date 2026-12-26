@@ -1271,6 +1271,7 @@ func _end_fight(kind: String) -> void:
 	elif kind == "escape":
 		_show_result("You leave the fight.")
 	else:
+		_respawn_after_death()
 		_show_result("You fall in the ash.")
 	fight_panel.visible = false
 	if is_instance_valid(foe):
@@ -1280,6 +1281,24 @@ func _end_fight(kind: String) -> void:
 	_refresh_enemy_labels()
 	_refresh_selection()
 	write_save()
+
+
+func _zone_spawn() -> Vector2:
+	var spawn: Variant = zone_record.get("spawn", {})
+	if spawn is Dictionary:
+		return Vector2(float(spawn.get("x", 220.0)), float(spawn.get("y", 560.0)))
+	return Vector2(220, 560)
+
+
+func _respawn_after_death() -> void:
+	click_walking = false
+	Game.bind_class_hp()
+	Game.bind_class_mp()
+	Game.note_hp(Game.hp_max, Game.hp_max)
+	if player != null:
+		player.position = _zone_spawn()
+		player.modulate = Color(1, 1, 1)
+	Game.zone_position = _zone_spawn()
 
 
 func _show_result(text: String) -> void:

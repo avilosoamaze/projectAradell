@@ -51,3 +51,7 @@ Screen text and stat card
 - The tutorial text at the top of the screen is gone. The overlay no longer explains left-click, right-click, arrows, or WASD.
 - The top-left stat card shows the character's level, HP, and MP on separate lines.
 - The card keeps an open space under those lines for a selected enemy's name and stats. Left-clicking an enemy fills that space.
+
+Death respawn
+- When the character dies in battle, they return in the current zone at that zone's spawn point.
+- HP is restored to full so the character can keep playing. The zone does not change.
