@@ -356,7 +356,7 @@
       "target": "one_enemy",
       "resolve": "polymorph",
       "area": false,
-      "summary": "The zone rolls toad, sheep, chicken, rat, or crab. You do not pick the animal. Bosses refuse it."
+      "summary": "Visual only. Rolls toad, sheep, chicken, rat, or crab. Silences the enemy to basic attacks. Bosses refuse it."
     },
     "glower": {
       "name": "Glower",
@@ -541,6 +541,7 @@
       "mp": 0,
       "speed": 6,
       "polymorph": true,
+      "basic_attack": "bite",
       "boons": [],
       "ai_opening": "bite",
       "ai_cycle": ["bite"],
@@ -556,6 +557,7 @@
       "mp": 0,
       "speed": 8,
       "polymorph": true,
+      "basic_attack": "strike",
       "boons": [{"id": "ash_rush", "name": "Ash Rush"}],
       "ai_opening": "ash_hex",
       "ai_cycle": ["strike", "ash_wave", "strike", "ash_hex"],

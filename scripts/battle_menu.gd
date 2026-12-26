@@ -30,7 +30,7 @@ const TEXT := {
 	"silence": "Blocks that enemy's spells for three fills. A new hex replaces this.",
 	"blind": "That enemy's next single-target action misses. Lasts three of its gauge fills.",
 	"dispel": "Removes one boon from an enemy. Encounter flags are not boons and stay.",
-	"polymorph": "Rolls toad, sheep, chicken, rat, or crab. You do not pick it. Bosses are refused.",
+	"polymorph": "Visual only. Rolls toad, sheep, chicken, rat, or crab. Silences the enemy to basic attacks. Bosses are refused.",
 	"glower": "The next damaging hit deals half again. One mark at a time.",
 	"unhex": "Removes one hex from an ally. Hit points stay where they are.",
 	"image": "Three charges. The next single-target hit on you misses. Area spells ignore it.",

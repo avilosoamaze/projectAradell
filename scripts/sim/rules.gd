@@ -187,11 +187,13 @@ func _on_gauge_full(state: Dictionary, id: String) -> Array:
 		_check_end(state, events)
 		return events
 	if str(actor.get("form", "")) != "":
-		var nip_targets := _living(state, "party")
-		if not nip_targets.is_empty():
-			var nip_id := str(nip_targets[_rng_int(state, nip_targets.size())])
-			var animal := str(actor["form"])
-			events.append_array(_apply_hit(state, id, nip_id, amount("nip"), false, "", animal.capitalize() + " nips"))
+		# Polymorph silences the enemy: only its basic attack is legal.
+		var basic_id := enemy_basic_attack(actor)
+		var basic_targets: Array = []
+		if basic_id != "":
+			basic_targets = [_pick_party_target(state, actor)]
+		if basic_id != "" and str(basic_targets[0]) != "":
+			events.append_array(_resolve_ability(state, id, basic_id, basic_targets, {}))
 		actor["form_fills"] = int(actor["form_fills"]) - 1
 		if int(actor["form_fills"]) <= 0:
 			_end_form(state, actor, events, false)
@@ -753,7 +755,52 @@ func display_sprite(actor: Dictionary) -> String:
 	return _display_sprite(actor)
 
 
+## While polymorphed, the fight panel shows form stamina. Otherwise it shows the original HP.
+func displayed_hp(actor: Dictionary) -> Dictionary:
+	if str(actor.get("form", "")) != "":
+		return {
+			"current": int(actor.get("form_stamina", 0)),
+			"maximum": int(actor.get("form_stamina_max", 0)),
+			"kind": "polymorph",
+			"bars": 1,
+		}
+	return {
+		"current": int(actor.get("hp", 0)),
+		"maximum": int(actor.get("hp_max", 0)),
+		"kind": "original",
+		"bars": 1,
+	}
+
+
+func fight_status_line(actor: Dictionary) -> String:
+	var shown: Dictionary = displayed_hp(actor)
+	var form := ""
+	if str(actor.get("form", "")) != "":
+		form = "  %s" % str(actor["form"])
+	var hex := ""
+	if actor.get("hex") is Dictionary:
+		hex = "  %s" % str(actor["hex"]["kind"])
+	return "%s  %d/%d  MP %d%s%s" % [
+		str(actor["name"]),
+		int(shown["current"]),
+		int(shown["maximum"]),
+		int(actor.get("mp", 0)),
+		form,
+		hex,
+	]
+
+
+func enemy_basic_attack(actor: Dictionary) -> String:
+	var enemy_id := str(actor.get("enemy_id", ""))
+	if enemy_id == "" or not data.get("enemies", {}).has(enemy_id):
+		return ""
+	var foe: Dictionary = data["enemies"][enemy_id]
+	return str(foe.get("basic_attack", ""))
+
+
 func _silenced(actor: Dictionary) -> bool:
+	if str(actor.get("form", "")) != "":
+		return true
 	var hex = actor.get("hex")
 	return hex is Dictionary and str(hex.get("kind", "")) == "silence"
 
@@ -803,6 +850,7 @@ func run_tests() -> PackedStringArray:
 	_expect(errors, "conflagration", _test_conflagration())
 	_expect(errors, "kindle", _test_kindle())
 	_expect(errors, "polymorph", _test_polymorph())
+	_expect(errors, "polymorph display and silence", _test_polymorph_display_and_silence())
 	_expect(errors, "witch kit", _test_witch_kit())
 	_expect(errors, "images", _test_images())
 	_expect(errors, "steal", _test_steal())
@@ -1131,7 +1179,7 @@ func _test_polymorph() -> String:
 	_fill(state)
 	var real_hp := int(state["combatants"]["scavenger"]["hp"])
 	act(state, "hero", "polymorph", ["scavenger"], {})
-	# Force three nips by readying only the enemy.
+	# Force three basic attacks by readying only the enemy.
 	state["combatants"]["hero"]["speed"] = 0
 	state["waiting_on"] = ""
 	for _i in 3:
@@ -1139,7 +1187,7 @@ func _test_polymorph() -> String:
 		state["combatants"]["scavenger"]["ready"] = false
 		advance(state, 0.0)
 	if int(state["combatants"]["scavenger"]["hp"]) != real_hp:
-		return "nips came off real hp"
+		return "basic attacks came off real hp"
 	if str(state["combatants"]["scavenger"]["form"]) != "":
 		return "form did not end after three fills"
 	if int(state["combatants"]["scavenger"]["stun"]) != 0:
@@ -1150,11 +1198,11 @@ func _test_polymorph() -> String:
 	state["combatants"]["scavenger"]["form_stamina"] = 1
 	state["combatants"]["hero"]["speed"] = 0
 	state["waiting_on"] = ""
-	# A fire mage is not in this fight. Use nip by readying the animal once: nip is 2, stamina 1, so it breaks.
+	# A fire mage is not in this fight. Ready the animal once; the later hit breaks the form.
 	state["combatants"]["scavenger"]["gauge"] = 100.0
 	state["combatants"]["scavenger"]["ready"] = false
 	advance(state, 0.0)
-	# Nip hits the hero, not the form. Break the form directly through a hit from a fake source.
+	# The basic attack hits the hero, not the form. Break the form directly through a hit from a fake source.
 	state = new_encounter("DJCB", "fire_mage", [], 11)
 	_fill(state)
 	# Give the mage polymorph by calling the resolver through a witch encounter instead.
@@ -1180,6 +1228,112 @@ func _test_polymorph() -> String:
 	if float(state["combatants"]["hero"]["gauge"]) != gauge or int(state["combatants"]["hero"]["mp"]) != mp:
 		return "rejected polymorph spent a cost"
 	return ""
+
+
+func _hp_readout_count(line: String) -> int:
+	var count := 0
+	var from := 0
+	while true:
+		var slash := line.find("/", from)
+		if slash < 0:
+			return count
+		count += 1
+		from = slash + 1
+	return count
+
+
+func _polymorphed_action_ids(events: Array) -> Array:
+	var ids: Array = []
+	for event in events:
+		if event is Dictionary and (event as Dictionary).has("ability"):
+			var ability_id := str((event as Dictionary)["ability"])
+			if ability_id != "" and not ids.has(ability_id):
+				ids.append(ability_id)
+	return ids
+
+
+func _check_polymorph_target(enemy_id: String, seed_value: int) -> String:
+	var foe: Dictionary = data["enemies"][enemy_id]
+	if not bool(foe.get("polymorph", false)):
+		return "%s is not a polymorph target" % enemy_id
+	var basic_id := str(foe.get("basic_attack", ""))
+	if basic_id == "" or not data["abilities"].has(basic_id):
+		return "%s has no basic attack" % enemy_id
+	var state := new_encounter("DJCB", "witch", [], seed_value, -1, -1, enemy_id)
+	_fill(state)
+	var before_line := fight_status_line(state["combatants"]["scavenger"])
+	if _hp_readout_count(before_line) != 1:
+		return "%s started with %d HP readouts: %s" % [enemy_id, _hp_readout_count(before_line), before_line]
+	var original_hp := int(state["combatants"]["scavenger"]["hp"])
+	var original_max := int(state["combatants"]["scavenger"]["hp_max"])
+	var result := act(state, "hero", "polymorph", ["scavenger"], {})
+	if not bool(result["ok"]):
+		return "%s polymorph failed: %s" % [enemy_id, str(result["error"])]
+	var enemy: Dictionary = state["combatants"]["scavenger"]
+	var form := str(enemy["form"])
+	if not (data["animals"] as Array).has(form):
+		return "%s rolled %s" % [enemy_id, form]
+	if display_sprite(enemy) != form:
+		return "%s sprite did not change" % enemy_id
+	var shown: Dictionary = displayed_hp(enemy)
+	if str(shown["kind"]) != "polymorph" or int(shown["bars"]) != 1:
+		return "%s did not switch to one polymorph HP bar" % enemy_id
+	if int(shown["current"]) != int(enemy["form_stamina"]) or int(shown["maximum"]) != int(enemy["form_stamina_max"]):
+		return "%s polymorph HP is wrong" % enemy_id
+	var poly_line := fight_status_line(enemy)
+	if _hp_readout_count(poly_line) != 1:
+		return "%s showed %d HP readouts while polymorphed: %s" % [enemy_id, _hp_readout_count(poly_line), poly_line]
+	if poly_line.find("%d/%d" % [original_hp, original_max]) >= 0 and (original_hp != int(shown["current"]) or original_max != int(shown["maximum"])):
+		return "%s still showed original HP while polymorphed: %s" % [enemy_id, poly_line]
+	if poly_line.find("%d/%d" % [int(shown["current"]), int(shown["maximum"])]) < 0:
+		return "%s line missed polymorph HP: %s" % [enemy_id, poly_line]
+	if not _silenced(enemy):
+		return "%s was not silenced" % enemy_id
+	state["combatants"]["hero"]["speed"] = 0
+	state["waiting_on"] = ""
+	var seen_actions: Array = []
+	for _i in 3:
+		if str(state["combatants"]["scavenger"].get("form", "")) == "":
+			return "%s form ended before three fills" % enemy_id
+		state["combatants"]["scavenger"]["gauge"] = 100.0
+		state["combatants"]["scavenger"]["ready"] = false
+		var turn: Array = advance(state, 0.0)
+		for ability_id in _polymorphed_action_ids(turn):
+			if not seen_actions.has(ability_id):
+				seen_actions.append(ability_id)
+			if str(ability_id) != basic_id:
+				return "%s used %s while polymorphed" % [enemy_id, str(ability_id)]
+	if seen_actions.is_empty() or str(seen_actions[0]) != basic_id:
+		return "%s did not use basic attack %s" % [enemy_id, basic_id]
+	if str(state["combatants"]["scavenger"]["form"]) != "":
+		return "%s form did not end after three fills" % enemy_id
+	enemy = state["combatants"]["scavenger"]
+	shown = displayed_hp(enemy)
+	if str(shown["kind"]) != "original" or int(shown["bars"]) != 1:
+		return "%s did not restore one original HP bar" % enemy_id
+	if int(shown["current"]) != original_hp or int(shown["maximum"]) != original_max:
+		return "%s original HP changed across polymorph" % enemy_id
+	var restored := fight_status_line(enemy)
+	if _hp_readout_count(restored) != 1:
+		return "%s restored with %d HP readouts: %s" % [enemy_id, _hp_readout_count(restored), restored]
+	if restored.find("%d/%d" % [original_hp, original_max]) < 0:
+		return "%s restored line missed original HP: %s" % [enemy_id, restored]
+	if _silenced(enemy):
+		return "%s stayed silenced after polymorph" % enemy_id
+	if display_sprite(enemy) != str(enemy["sprite"]):
+		return "%s sprite did not revert" % enemy_id
+	return ""
+
+
+func _test_polymorph_display_and_silence() -> String:
+	var rat := _check_polymorph_target("ash_rat", 301)
+	if rat != "":
+		return rat
+	var scavenger := _check_polymorph_target("ash_scavenger", 302)
+	if scavenger != "":
+		return scavenger
+	# A second scavenger seed so the random animal is not the only path.
+	return _check_polymorph_target("ash_scavenger", 303)
 
 
 func _test_witch_kit() -> String:

@@ -1,0 +1,8 @@
+Version 1.8
+Polymorph
+
+- This version starts from version 1.7 commit 350151df0484d257877e8aa606bdfb99966394ca.
+- Polymorph is visual only. It changes the enemy into a different animal, chosen at random from toad, sheep, chicken, rat, or crab. You do not pick the animal.
+- Polymorph weakens the enemy by silencing it. A polymorphed enemy can use only basic attack abilities and nothing else. The Ash Rat may Bite. The Ash Scavenger may Strike. Spells, hexes, and other skills stay blocked until the form ends.
+- While polymorphed, the enemy shows only one HP bar, the polymorph HP. The original HP bar is hidden. This applies to every enemy Polymorph can hit, including the Ash Rat and the Ash Scavenger.
+- When Polymorph ends, the display returns to the original enemy's single HP bar, using the HP Polymorph already restores.

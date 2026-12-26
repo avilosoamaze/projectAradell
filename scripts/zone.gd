@@ -1859,13 +1859,7 @@ func _refresh_gauges() -> void:
 		if not bool(actor["alive"]):
 			continue
 		var line := Label.new()
-		var form := ""
-		if str(actor.get("form", "")) != "":
-			form = "  %s %d/%d" % [str(actor["form"]), int(actor["form_stamina"]), int(actor["form_stamina_max"])]
-		var hex := ""
-		if actor.get("hex") is Dictionary:
-			hex = "  %s" % str(actor["hex"]["kind"])
-		line.text = "%s  %d/%d  MP %d%s%s" % [str(actor["name"]), int(actor["hp"]), int(actor["hp_max"]), int(actor["mp"]), form, hex]
+		line.text = rules.fight_status_line(actor)
 		if id == "hero":
 			preload("res://scripts/ui_theme.gd").apply_name_font(line)
 		gauge_box.add_child(line)
