@@ -47,6 +47,7 @@ var pause_page_graphics: VBoxContainer
 var pause_page_interface: VBoxContainer
 var pause_page_sound: VBoxContainer
 var map_health_bars_button: Button
+var stat_card_name_class_button: Button
 var pause_subpage := "main"
 const SAVE_EXIT_TITLE_LABEL := "Save and exit to title screen"
 var music_volume_slider: HSlider
@@ -1544,6 +1545,11 @@ func _build_pause_menu(root: Control) -> void:
 	map_health_bars_button.pressed.connect(_toggle_map_health_bars)
 	pause_page_interface.add_child(map_health_bars_button)
 	_refresh_map_health_bars_button()
+	stat_card_name_class_button = Button.new()
+	stat_card_name_class_button.name = "ShowNameAndClass"
+	stat_card_name_class_button.pressed.connect(_toggle_stat_card_name_class)
+	pause_page_interface.add_child(stat_card_name_class_button)
+	_refresh_stat_card_name_class_button()
 	_pause_add_menu_button(pause_page_interface, "Back", _pause_show_main)
 
 	pause_page_sound = _pause_page_shell()
@@ -1634,6 +1640,7 @@ func _pause_open_graphics() -> void:
 
 func _pause_open_interface() -> void:
 	_refresh_map_health_bars_button()
+	_refresh_stat_card_name_class_button()
 	_pause_show_page(pause_page_interface, "interface")
 
 
@@ -1646,6 +1653,18 @@ func _refresh_map_health_bars_button() -> void:
 func _toggle_map_health_bars() -> void:
 	Game.set_field_health_bars(not Game.get_field_health_bars())
 	_refresh_map_health_bars_button()
+
+
+func _refresh_stat_card_name_class_button() -> void:
+	if stat_card_name_class_button == null:
+		return
+	stat_card_name_class_button.text = "Show name and class: On" if Game.get_stat_card_name_class() else "Show name and class: Off"
+
+
+func _toggle_stat_card_name_class() -> void:
+	Game.set_stat_card_name_class(not Game.get_stat_card_name_class())
+	_refresh_stat_card_name_class_button()
+	_refresh_stat_card()
 
 
 func _pause_open_sound() -> void:

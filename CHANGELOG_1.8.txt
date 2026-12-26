@@ -52,5 +52,6 @@ Screen text and stat card
 - The top-left stat card shows the character's level, HP, and MP on separate lines.
 - The card keeps an open space under those lines for a selected enemy's name and stats. Left-clicking an enemy fills that space.
 - The stat card also shows the character's name and class, above level, HP, and MP.
-- Name and class on the card follow the saved option stat_card_name_class. It starts on. It is separate from the map health bar option. Interface options is where that toggle is added.
+- Name and class on the card follow the saved option stat_card_name_class. It starts on. It is separate from the map health bar option.
+- Interface options has a Show name and class toggle, separate from Map health bars. It starts on. The button reads and writes Game.get_stat_card_name_class() and Game.set_stat_card_name_class(). The choice stays after the game is closed.
 - A divider line appears between the player's data and the selected enemy's data. The divider shows only while an enemy is selected. Enemy data stays level, HP, MP, and speed.
