@@ -20,3 +20,9 @@ Battle idle
 - When a battle starts, Fire Mage, Illusionist, Witch, Thief, Sorceress, and Voidling play idle battle animations from the linked sheet. These are idle animations only, not attacks or other actions.
 - The character faces right when the enemy is to the right, and faces left when the enemy is to the left, using the matching frames from that sheet.
 - White backgrounds were removed from the idle frames. Field walking art is unchanged.
+
+Click to move and select
+- Right-click the ground and the character walks to that spot. Arrows and WASD still move the character the same way.
+- Left-click selects. Left-clicking an enemy, such as a rat, shows that enemy's name and stats. Left-click does not move the character and does not start a fight.
+- Right-click an enemy that is close enough for its name to show, the same range where Z starts a fight, and the battle starts with that enemy, the same as pressing Z.
+- Right-click does not replace the selection display. A right-click on an enemy that is out of that range walks toward the click instead of starting a fight.

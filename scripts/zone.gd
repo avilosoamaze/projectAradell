@@ -59,6 +59,12 @@ const PARTY_CASTS: Array[String] = [
 ]
 var walk_clock := 0.0
 var battle_idle_clock := 0.0
+var click_goal := Vector2.ZERO
+var click_walking := false
+var selected_foe: Node2D
+var selection_label: Label
+const CLICK_ARRIVE := 4.0
+const FOE_FIGHT_RANGE := 150.0
 var map_texture: Texture2D
 var zone_record: Dictionary = {}
 var zone_changing := false
@@ -290,7 +296,7 @@ func _refresh_enemy_labels() -> void:
 		var label := node.get_node_or_null("Name") as Label
 		if label == null:
 			continue
-		var show := node == nearest
+		var show := node == nearest or node == selected_foe
 		label.visible = show
 		if show:
 			label.text = _enemy_title(str(node.get_meta("enemy_id", "")), str(node.get_meta("actor_name", label.text)))
@@ -298,7 +304,7 @@ func _refresh_enemy_labels() -> void:
 
 func _nearest_foe() -> Node2D:
 	var best: Node2D = null
-	var best_d := 150.0
+	var best_d := FOE_FIGHT_RANGE
 	for node in field_foes:
 		if not is_instance_valid(node):
 			continue
@@ -519,8 +525,18 @@ func _build_ui() -> void:
 	hint.position = Vector2(24, 16)
 	hint.size = Vector2(860, 64)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint.text = "%s\nArrows or WASD move. M opens the zone map. Esc opens the pause menu." % _zone_hint()
+	hint.text = "%s\nLeft-click selects. Right-click moves. Arrows or WASD move. M opens the zone map. Esc opens the pause menu." % _zone_hint()
 	root.add_child(hint)
+
+	selection_label = Label.new()
+	selection_label.name = "Selection"
+	selection_label.position = Vector2(24, 88)
+	selection_label.size = Vector2(280, 96)
+	selection_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	selection_label.add_theme_font_size_override("font_size", 16)
+	selection_label.add_theme_color_override("font_color", Color("f4e2c4"))
+	selection_label.visible = false
+	root.add_child(selection_label)
 
 	var profile_button := Button.new()
 	profile_button.name = "ProfileButton"
@@ -656,29 +672,43 @@ func _move(delta: float) -> void:
 	if Input.is_key_pressed(KEY_DOWN) or Input.is_key_pressed(KEY_S) or Input.is_action_pressed("ui_down"):
 		y += 1.0
 	var moving := x != 0.0 or y != 0.0
+	var facing := Vector2(x, y)
+	if moving:
+		click_walking = false
+	elif click_walking:
+		var to_goal := click_goal - player.position
+		if to_goal.length() <= CLICK_ARRIVE:
+			player.position = click_goal
+			click_walking = false
+		else:
+			facing = to_goal
+			moving = true
 	if moving:
 		var speed := float(Game.class_def()["map_speed"])
-		var step := Vector2(x, y).normalized() * speed * delta
-		player.position += step
+		var step := facing.normalized() * speed * delta
+		if click_walking and step.length() >= player.position.distance_to(click_goal):
+			player.position = click_goal
+			click_walking = false
+		else:
+			player.position += step
 		if _try_zone_exit():
 			return
 		player.position.x = clampf(player.position.x, 24, map_size.x - 24)
 		player.position.y = clampf(player.position.y, 48, map_size.y - 24)
 		write_save()
 		var body: Sprite2D = player.get_node("Body")
-		var facing := Vector2(x, y)
 		# The four diagonals use the walk-sheet rows when that class has a new
 		# sheet. Straight up still uses the back. Straight left and right use
 		# the side rows. Sorceress and Voidling have no rear file, so straight
 		# up loads the north row of the walk sheet.
 		if not _apply_diag_rows(body, facing) and not _apply_rear_rows(body, facing) and not _apply_side_rows(body, facing):
-			if y < 0.0:
+			if facing.y < 0.0:
 				body.flip_h = false
 				_show_back(body, true)
-			elif x < 0.0:
+			elif facing.x < 0.0:
 				body.flip_h = true
 				_show_back(body, false)
-			elif x > 0.0:
+			elif facing.x > 0.0:
 				body.flip_h = false
 				_show_back(body, false)
 			else:
@@ -700,12 +730,13 @@ func _move(delta: float) -> void:
 	var nearest := _nearest_foe()
 	var hp_line := _hp_line()
 	if str(state.get("phase", "")) == "victory" or str(state.get("phase", "")) == "escaped":
-		hint.text = "%s\n%s\nZ fights again. Esc opens the pause menu." % [_zone_hint(), hp_line]
+		hint.text = "%s\n%s\nZ or right-click a nearby enemy fights again. Esc opens the pause menu." % [_zone_hint(), hp_line]
 	elif nearest != null:
 		var met: Label = nearest.get_node("Name")
-		hint.text = "%s\n%s\nZ to fight. Esc opens the pause menu." % [met.text, hp_line]
+		hint.text = "%s\n%s\nZ or right-click the enemy to fight. Esc opens the pause menu." % [met.text, hp_line]
 	else:
-		hint.text = "%s\n%s\nArrows or WASD move. M opens the zone map. Esc opens the pause menu." % [_zone_hint(), hp_line]
+		hint.text = "%s\n%s\nLeft-click selects. Right-click moves. Arrows or WASD move. M opens the zone map. Esc opens the pause menu." % [_zone_hint(), hp_line]
+	_refresh_selection()
 
 
 func _bob(moving: bool) -> void:
@@ -720,7 +751,109 @@ func _bob(moving: bool) -> void:
 		body.position = Vector2(-size.x * body.scale.x * 0.5, -size.y * body.scale.y)
 
 
+func _click_world(event: InputEventMouseButton) -> Vector2:
+	return get_canvas_transform().affine_inverse() * event.position
+
+
+func _foe_at_world(world: Vector2) -> Node2D:
+	var best: Node2D = null
+	var best_d := INF
+	for node in field_foes:
+		if not is_instance_valid(node):
+			continue
+		if not _foe_contains_point(node, world):
+			continue
+		var dist := world.distance_to(node.position)
+		if dist < best_d:
+			best = node
+			best_d = dist
+	return best
+
+
+func _foe_contains_point(node: Node2D, world: Vector2) -> bool:
+	var body: Sprite2D = node.get_node_or_null("Body")
+	if body != null and body.texture != null:
+		var size := _frame_size(body)
+		var rect := Rect2(node.position + body.position, Vector2(size.x * absf(body.scale.x), size.y * absf(body.scale.y)))
+		if rect.has_point(world):
+			return true
+	var label := node.get_node_or_null("Name") as Label
+	if label != null and label.visible:
+		var label_rect := Rect2(node.position + label.position, label.size)
+		if label_rect.has_point(world):
+			return true
+	return false
+
+
+func _field_click_blocked() -> bool:
+	if in_fight or zone_changing or preview_driving or player == null:
+		return true
+	if pause_panel != null and pause_panel.visible:
+		return true
+	if profile_panel != null and profile_panel.visible:
+		return true
+	if zone_map != null and zone_map.visible:
+		return true
+	return false
+
+
+func _selection_text(node: Node2D) -> String:
+	var enemy_id := str(node.get_meta("enemy_id", ""))
+	var record := _enemy_record(enemy_id)
+	var title := _enemy_title(enemy_id, str(node.get_meta("actor_name", node.name)))
+	var hp := int(record.get("hp", 0))
+	var mp := int(record.get("mp", 0))
+	var speed := int(record.get("speed", 0))
+	return "%s\nHP %d\nMP %d\nSpeed %d" % [title, hp, mp, speed]
+
+
+func _refresh_selection() -> void:
+	if selection_label == null:
+		return
+	if in_fight or selected_foe == null or not is_instance_valid(selected_foe):
+		if selected_foe != null and not is_instance_valid(selected_foe):
+			selected_foe = null
+		selection_label.visible = false
+		selection_label.text = ""
+		return
+	selection_label.text = _selection_text(selected_foe)
+	selection_label.visible = true
+
+
+func _handle_left_click(event: InputEventMouseButton) -> void:
+	if _field_click_blocked():
+		return
+	var clicked := _foe_at_world(_click_world(event))
+	selected_foe = clicked
+	_refresh_selection()
+	_refresh_enemy_labels()
+
+
+func _handle_right_click(event: InputEventMouseButton) -> void:
+	if _field_click_blocked():
+		return
+	var world := _click_world(event)
+	var clicked := _foe_at_world(world)
+	if clicked != null and player.position.distance_to(clicked.position) < FOE_FIGHT_RANGE:
+		click_walking = false
+		foe = clicked
+		start_fight()
+		return
+	click_goal = Vector2(
+		clampf(world.x, 24.0, map_size.x - 24.0),
+		clampf(world.y, 48.0, map_size.y - 24.0)
+	)
+	click_walking = true
+
+
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			_handle_left_click(event)
+			return
+		if event.button_index == MOUSE_BUTTON_RIGHT:
+			_handle_right_click(event)
+			return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_C:
 			_toggle_profile_hotkey()
@@ -785,6 +918,7 @@ func _hp_line() -> String:
 
 
 func start_fight() -> void:
+	click_walking = false
 	var seed_value := randi()
 	Game.bind_class_hp()
 	var enemy_id := str(foe.get_meta("enemy_id", "ash_scavenger"))
@@ -793,6 +927,7 @@ func start_fight() -> void:
 	state = rules.new_encounter(Game.hero_name, Game.class_id, Game.inventory.duplicate(), seed_value, Game.hp, Game.mp, enemy_id)
 	in_fight = true
 	_refresh_enemy_labels()
+	_refresh_selection()
 	fight_panel.visible = true
 	banner.visible = false
 	mode = "wait_gauge"
@@ -1053,6 +1188,8 @@ func _end_fight(kind: String) -> void:
 		foe.modulate = Color(1, 1, 1)
 	if Game.class_id != "":
 		_set_body("hero", str(Game.class_def()["sprite"]))
+	_refresh_enemy_labels()
+	_refresh_selection()
 	write_save()
 
 
