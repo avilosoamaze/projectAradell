@@ -36,7 +36,9 @@ var pause_panel: PanelContainer
 var pause_page_main: VBoxContainer
 var pause_page_settings: VBoxContainer
 var pause_page_graphics: VBoxContainer
+var pause_page_interface: VBoxContainer
 var pause_page_sound: VBoxContainer
+var map_health_bars_button: Button
 var pause_subpage := "main"
 const SAVE_EXIT_TITLE_LABEL := "Save and exit to title screen"
 var music_volume_slider: HSlider
@@ -1387,7 +1389,7 @@ func _build_pause_menu(root: Control) -> void:
 	pause_panel = PanelContainer.new()
 	pause_panel.name = "PauseMenu"
 	pause_panel.position = Vector2(330, 120)
-	pause_panel.size = Vector2(490, 440)
+	pause_panel.size = Vector2(490, 510)
 	pause_panel.visible = false
 	root.add_child(pause_panel)
 
@@ -1396,6 +1398,7 @@ func _build_pause_menu(root: Control) -> void:
 	_pause_add_heading(pause_page_main, "Paused")
 	_pause_add_menu_button(pause_page_main, "Settings", _pause_open_settings)
 	_pause_add_menu_button(pause_page_main, "Graphics options", _pause_open_graphics)
+	_pause_add_menu_button(pause_page_main, "Interface options", _pause_open_interface)
 	_pause_add_menu_button(pause_page_main, "Sound options", _pause_open_sound)
 	_pause_add_menu_button(pause_page_main, "Profile", _pause_open_profile)
 	_pause_add_menu_button(pause_page_main, SAVE_EXIT_TITLE_LABEL, _save_and_exit_to_title)
@@ -1406,12 +1409,13 @@ func _build_pause_menu(root: Control) -> void:
 	pause_page_settings.visible = false
 	_pause_add_heading(pause_page_settings, "Settings")
 	var settings_note := Label.new()
-	settings_note.text = "Sound and graphics each have their own pause menu entries."
+	settings_note.text = "Sound, graphics, and interface each have their own pause menu entries."
 	settings_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	settings_note.custom_minimum_size = Vector2(440, 80)
 	pause_page_settings.add_child(settings_note)
 	_pause_add_menu_button(pause_page_settings, "Sound options", _pause_open_sound)
 	_pause_add_menu_button(pause_page_settings, "Graphics options", _pause_open_graphics)
+	_pause_add_menu_button(pause_page_settings, "Interface options", _pause_open_interface)
 	_pause_add_menu_button(pause_page_settings, "Back", _pause_show_main)
 
 	pause_page_graphics = _pause_page_shell()
@@ -1424,6 +1428,16 @@ func _build_pause_menu(root: Control) -> void:
 	graphics_note.custom_minimum_size = Vector2(440, 60)
 	pause_page_graphics.add_child(graphics_note)
 	_pause_add_menu_button(pause_page_graphics, "Back", _pause_show_main)
+
+	pause_page_interface = _pause_page_shell()
+	pause_panel.add_child(pause_page_interface)
+	pause_page_interface.visible = false
+	_pause_add_heading(pause_page_interface, "Interface options")
+	map_health_bars_button = Button.new()
+	map_health_bars_button.pressed.connect(_toggle_map_health_bars)
+	pause_page_interface.add_child(map_health_bars_button)
+	_refresh_map_health_bars_button()
+	_pause_add_menu_button(pause_page_interface, "Back", _pause_show_main)
 
 	pause_page_sound = _pause_page_shell()
 	pause_panel.add_child(pause_page_sound)
@@ -1472,7 +1486,7 @@ func _pause_add_menu_button(box: VBoxContainer, text: String, callback: Callable
 
 
 func _pause_show_page(page: VBoxContainer, subpage: String) -> void:
-	for node in [pause_page_main, pause_page_settings, pause_page_graphics, pause_page_sound]:
+	for node in [pause_page_main, pause_page_settings, pause_page_graphics, pause_page_interface, pause_page_sound]:
 		if node != null:
 			node.visible = node == page
 	pause_subpage = subpage
@@ -1509,6 +1523,22 @@ func _pause_open_settings() -> void:
 
 func _pause_open_graphics() -> void:
 	_pause_show_page(pause_page_graphics, "graphics")
+
+
+func _pause_open_interface() -> void:
+	_refresh_map_health_bars_button()
+	_pause_show_page(pause_page_interface, "interface")
+
+
+func _refresh_map_health_bars_button() -> void:
+	if map_health_bars_button == null:
+		return
+	map_health_bars_button.text = "Map health bars: On" if Game.get_map_health_bars() else "Map health bars: Off"
+
+
+func _toggle_map_health_bars() -> void:
+	Game.set_map_health_bars(not Game.get_map_health_bars())
+	_refresh_map_health_bars_button()
 
 
 func _pause_open_sound() -> void:
