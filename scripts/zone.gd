@@ -24,8 +24,13 @@ var chosen_item := -1
 var menu_box: BattleMenu
 var log_label: Label
 var gauge_box: VBoxContainer
-var hint: Label
 var banner: Label
+var stat_card: PanelContainer
+var stat_level: Label
+var stat_hp: Label
+var stat_mp: Label
+var stat_status: Label
+var stat_enemy: Label
 var summary: Label
 var profile_panel: PanelContainer
 var profile_from_menu := false
@@ -73,7 +78,6 @@ var thief_returned := false
 var click_goal := Vector2.ZERO
 var click_walking := false
 var selected_foe: Node2D
-var selection_label: Label
 const CLICK_ARRIVE := 4.0
 const FOE_FIGHT_RANGE := 150.0
 var map_texture: Texture2D
@@ -199,10 +203,6 @@ func _save_and_exit_to_title() -> void:
 	if profile_panel != null and profile_panel.visible:
 		_close_profile()
 	get_tree().change_scene_to_file("res://scenes/title.tscn")
-
-
-func _zone_hint() -> String:
-	return str(zone_record.get("hint", zone_record.get("name", "Wasteland")))
 
 
 func _try_zone_exit() -> bool:
@@ -534,22 +534,33 @@ func _build_ui() -> void:
 	root.theme = preload("res://scripts/ui_theme.gd").make()
 	layer.add_child(root)
 
-	hint = Label.new()
-	hint.position = Vector2(24, 16)
-	hint.size = Vector2(860, 64)
-	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint.text = "%s\nLeft-click selects. Right-click moves. Arrows or WASD move. M opens the zone map. Esc opens the pause menu." % _zone_hint()
-	root.add_child(hint)
-
-	selection_label = Label.new()
-	selection_label.name = "Selection"
-	selection_label.position = Vector2(24, 88)
-	selection_label.size = Vector2(280, 96)
-	selection_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	selection_label.add_theme_font_size_override("font_size", 16)
-	selection_label.add_theme_color_override("font_color", Color("f4e2c4"))
-	selection_label.visible = false
-	root.add_child(selection_label)
+	stat_card = PanelContainer.new()
+	stat_card.name = "StatCard"
+	stat_card.position = Vector2(16, 16)
+	stat_card.custom_minimum_size = Vector2(280, 196)
+	stat_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(stat_card)
+	var stat_box := VBoxContainer.new()
+	stat_box.add_theme_constant_override("separation", 4)
+	stat_card.add_child(stat_box)
+	stat_level = _stat_line("Level")
+	stat_box.add_child(stat_level)
+	stat_hp = _stat_line("HP")
+	stat_box.add_child(stat_hp)
+	stat_mp = _stat_line("MP")
+	stat_box.add_child(stat_mp)
+	stat_status = _stat_line("Status")
+	stat_status.visible = false
+	stat_box.add_child(stat_status)
+	stat_enemy = Label.new()
+	stat_enemy.name = "SelectedEnemy"
+	stat_enemy.custom_minimum_size = Vector2(248, 72)
+	stat_enemy.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	stat_enemy.add_theme_font_size_override("font_size", 16)
+	stat_enemy.add_theme_color_override("font_color", Color("f4e2c4"))
+	stat_enemy.text = ""
+	stat_box.add_child(stat_enemy)
+	_refresh_stat_card()
 
 	var profile_button := Button.new()
 	profile_button.name = "ProfileButton"
@@ -657,6 +668,7 @@ func _process(delta: float) -> void:
 		_tick_battle_idle(delta)
 		_tick_poses()
 		_tick_status()
+		_refresh_stat_card()
 		return
 	_move(delta)
 	Game.walk_outside_combat(delta, true)
@@ -744,15 +756,7 @@ func _move(delta: float) -> void:
 	_bob(moving)
 	_refresh_enemy_labels()
 	_refresh_field_health_bars()
-	var nearest := _nearest_foe()
-	var hp_line := _hp_line()
-	if str(state.get("phase", "")) == "victory" or str(state.get("phase", "")) == "escaped":
-		hint.text = "%s\n%s\nZ or right-click a nearby enemy fights again. Esc opens the pause menu." % [_zone_hint(), hp_line]
-	elif nearest != null:
-		var met: Label = nearest.get_node("Name")
-		hint.text = "%s\n%s\nZ or right-click the enemy to fight. Esc opens the pause menu." % [met.text, hp_line]
-	else:
-		hint.text = "%s\n%s\nLeft-click selects. Right-click moves. Arrows or WASD move. M opens the zone map. Esc opens the pause menu." % [_zone_hint(), hp_line]
+	_refresh_stat_card()
 	_refresh_selection()
 
 
@@ -871,17 +875,47 @@ func _selection_text(node: Node2D) -> String:
 	return "%s\nHP %d\nMP %d\nSpeed %d" % [title, hp, mp, speed]
 
 
+func _stat_line(node_name: String) -> Label:
+	var label := Label.new()
+	label.name = node_name
+	label.add_theme_font_size_override("font_size", 16)
+	label.add_theme_color_override("font_color", Color("f4e2c4"))
+	return label
+
+
+func _refresh_stat_card() -> void:
+	if stat_card == null:
+		return
+	Game.bind_class_hp()
+	Game.bind_class_mp()
+	var level_now := Game.level
+	var hp_now := Game.hp
+	var hp_max_now := Game.hp_max
+	var mp_now := Game.mp
+	var mp_max_now := Game.mp_max
+	if in_fight and state.has("combatants") and state["combatants"].has("hero"):
+		var hero: Dictionary = state["combatants"]["hero"]
+		hp_now = int(hero["hp"])
+		hp_max_now = int(hero.get("hp_max", hp_max_now))
+		mp_now = int(hero["mp"])
+		mp_max_now = int(hero.get("mp_max", mp_max_now))
+	stat_level.text = "Level %d" % level_now
+	stat_hp.text = "HP %d/%d" % [hp_now, hp_max_now]
+	stat_mp.text = "MP %d/%d" % [mp_now, mp_max_now]
+	var recovering := (not in_fight) and (Game.hp < Game.hp_max or Game.mp < Game.mp_max)
+	stat_status.visible = recovering
+	stat_status.text = "Recovering" if recovering else ""
+
+
 func _refresh_selection() -> void:
-	if selection_label == null:
+	if stat_enemy == null:
 		return
 	if in_fight or selected_foe == null or not is_instance_valid(selected_foe):
 		if selected_foe != null and not is_instance_valid(selected_foe):
 			selected_foe = null
-		selection_label.visible = false
-		selection_label.text = ""
+		stat_enemy.text = ""
 		return
-	selection_label.text = _selection_text(selected_foe)
-	selection_label.visible = true
+	stat_enemy.text = _selection_text(selected_foe)
 
 
 func _handle_left_click(event: InputEventMouseButton) -> void:
@@ -970,15 +1004,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			_move_menu(1)
 		elif event.keycode == KEY_Z or event.keycode == KEY_ENTER or event.keycode == KEY_SPACE:
 			_activate(menu_index)
-
-
-func _hp_line() -> String:
-	Game.bind_class_hp()
-	Game.bind_class_mp()
-	var line := "Lv %d   HP %d/%d   MP %d/%d" % [Game.level, Game.hp, Game.hp_max, Game.mp, Game.mp_max]
-	if Game.hp < Game.hp_max or Game.mp < Game.mp_max:
-		line += "  ·  recovering"
-	return line
 
 
 func start_fight() -> void:

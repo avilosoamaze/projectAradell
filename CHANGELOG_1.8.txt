@@ -46,3 +46,8 @@ Field health bars
 - They start off, so the map looks the same as before.
 - A saved option turns them on or off. The Menu toggle reads and writes that option.
 - Interface options has a Map health bars toggle. It starts off. The choice is saved and stays after the game is closed.
+
+Screen text and stat card
+- The tutorial text at the top of the screen is gone. The overlay no longer explains left-click, right-click, arrows, or WASD.
+- The top-left stat card shows the character's level, HP, and MP on separate lines.
+- The card keeps an open space under those lines for a selected enemy's name and stats. Left-clicking an enemy fills that space.
