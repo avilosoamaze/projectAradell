@@ -9,8 +9,8 @@ const MUSIC_BUS_NAME := "Music"
 
 ## 0–100 shared volume for title, wasteland, and battle music (100 = full).
 var music_volume := 100
-## Map health bars stay off until the player turns them on in Interface options.
-var map_health_bars := false
+## Field health bars above the player and enemies. Off matches the current map display.
+var field_health_bars := false
 
 var rules_data: Dictionary = {}
 var zones_data: Dictionary = {}
@@ -815,12 +815,12 @@ func mute_music() -> void:
 	set_music_volume(0)
 
 
-func get_map_health_bars() -> bool:
-	return map_health_bars
+func get_field_health_bars() -> bool:
+	return field_health_bars
 
 
-func set_map_health_bars(enabled: bool) -> void:
-	map_health_bars = enabled
+func set_field_health_bars(on: bool) -> void:
+	field_health_bars = on
 	_save_settings()
 
 
@@ -845,19 +845,22 @@ func _load_settings() -> void:
 			music_volume = clampi(int(parsed["music_volume"]), 0, 100)
 		elif bool(parsed.get("music_muted", false)):
 			music_volume = 0
-		if parsed.has("map_health_bars"):
-			map_health_bars = bool(parsed["map_health_bars"])
+		field_health_bars = bool(parsed.get("field_health_bars", false))
 	_apply_music_volume()
 
 
 func _save_settings() -> void:
+	var data := {}
+	if FileAccess.file_exists(SETTINGS_PATH):
+		var parsed = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS_PATH))
+		if parsed is Dictionary:
+			data = parsed
+	data["music_volume"] = music_volume
+	data["field_health_bars"] = field_health_bars
 	var file := FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
 	if file == null:
 		return
-	file.store_string(JSON.stringify({
-		"music_volume": music_volume,
-		"map_health_bars": map_health_bars,
-	}))
+	file.store_string(JSON.stringify(data))
 
 
 func _hook_autosave_on_quit() -> void:

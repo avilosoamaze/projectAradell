@@ -1533,11 +1533,11 @@ func _pause_open_interface() -> void:
 func _refresh_map_health_bars_button() -> void:
 	if map_health_bars_button == null:
 		return
-	map_health_bars_button.text = "Map health bars: On" if Game.get_map_health_bars() else "Map health bars: Off"
+	map_health_bars_button.text = "Map health bars: On" if Game.get_field_health_bars() else "Map health bars: Off"
 
 
 func _toggle_map_health_bars() -> void:
-	Game.set_map_health_bars(not Game.get_map_health_bars())
+	Game.set_field_health_bars(not Game.get_field_health_bars())
 	_refresh_map_health_bars_button()
 
 
