@@ -5,4 +5,8 @@ Polymorph
 - Polymorph is visual only. It changes the enemy into a different animal, chosen at random from toad, sheep, chicken, rat, or crab. You do not pick the animal.
 - Polymorph weakens the enemy by silencing it. A polymorphed enemy can use only basic attack abilities and nothing else. The Ash Rat may Bite. The Ash Scavenger may Strike. Spells, hexes, and other skills stay blocked until the form ends.
 - While polymorphed, the enemy shows only one HP bar, the polymorph HP. The original HP bar is hidden. This applies to every enemy Polymorph can hit, including the Ash Rat and the Ash Scavenger.
-- When Polymorph ends, the display returns to the original enemy's single HP bar, using the HP Polymorph already restores.
+- HP carries into Polymorph. An enemy at 5 HP stays at 5 HP in polymorph form. Polymorph does not refill HP.
+- HP carries out of Polymorph. If the form wears off at 5 HP, the enemy returns to its normal form at 5 HP, not full HP.
+- A polymorphed enemy stays killable. If it dies while polymorphed, it dies. If it dies in its normal form, it dies.
+- A killed polymorphed enemy stays dead. It does not respawn as a rat or any other form, and it does not return at full HP.
+- When Polymorph ends, the display returns to the original enemy's single HP bar at the HP that carried out of the form.

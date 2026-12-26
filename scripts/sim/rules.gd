@@ -494,10 +494,11 @@ func _cast_polymorph(state: Dictionary, actor: Dictionary, target: Dictionary) -
 	var animals: Array = data["animals"]
 	var animal := str(animals[_rng_int(state, animals.size())])
 	target["form"] = animal
-	target["form_stamina_max"] = amount("form_stamina")
-	target["form_stamina"] = amount("form_stamina")
+	# HP carries into the form. Polymorph does not refill or replace it.
+	target["form_stamina"] = int(target["hp"])
+	target["form_stamina_max"] = int(target["hp_max"])
 	target["form_fills"] = amount("form_fills")
-	_log(state, events, "%s becomes a %s. The original remains underneath." % [str(target["name"]), animal])
+	_log(state, events, "%s becomes a %s. HP stays where it is." % [str(target["name"]), animal])
 	events.append({"type": "form", "id": str(target["id"]), "animal": animal})
 	return events
 
@@ -628,13 +629,6 @@ func _apply_hit(state: Dictionary, source_id: String, target_id: String, raw_amo
 		dealt = int((float(dealt) * 3.0) / 2.0)
 		target["glower"] = false
 		_log(state, events, "Glower swells the blow to %d." % dealt)
-	if str(target.get("form", "")) != "":
-		target["form_stamina"] = int(target["form_stamina"]) - dealt
-		_log(state, events, "%s hits the %s for %d stamina." % [label, str(target["form"]), dealt])
-		events.append({"type": "form_damage", "id": target_id, "amount": dealt})
-		if int(target["form_stamina"]) <= 0:
-			_end_form(state, target, events, true)
-		return events
 	var before := int(target["hp"])
 	target["hp"] = before - dealt
 	_log(state, events, "%s hits %s for %d." % [label, str(target["name"]), dealt])
@@ -643,16 +637,26 @@ func _apply_hit(state: Dictionary, source_id: String, target_id: String, raw_amo
 		target["pending"] = null
 		_log(state, events, "Conflagration fizzles. The MP stays spent.")
 		events.append({"type": "fizzle", "id": target_id})
+	if str(target.get("form", "")) != "":
+		target["form_stamina"] = maxi(int(target["hp"]), 0)
 	if int(target["hp"]) <= 0:
 		_kill(state, target, events)
 	return events
 
 
 func _end_form(state: Dictionary, actor: Dictionary, events: Array, stunned: bool) -> void:
+	if not bool(actor.get("alive", false)) or int(actor.get("hp", 0)) <= 0:
+		actor["form"] = ""
+		actor["form_stamina"] = 0
+		actor["form_fills"] = 0
+		actor["alive"] = false
+		actor["hp"] = 0
+		return
 	var was := str(actor.get("form", ""))
 	actor["form"] = ""
 	actor["form_stamina"] = 0
 	actor["form_fills"] = 0
+	# HP carries out of the form. Do not refill it.
 	if stunned:
 		actor["stun"] = 1
 		_log(state, events, "The %s bursts. %s is stunned." % [was, str(actor["name"])])
@@ -668,6 +672,9 @@ func _kill(state: Dictionary, actor: Dictionary, events: Array) -> void:
 	actor["hp"] = 0
 	actor["ready"] = false
 	actor["pending"] = null
+	actor["form"] = ""
+	actor["form_stamina"] = 0
+	actor["form_fills"] = 0
 	_log(state, events, "%s falls." % str(actor["name"]))
 	events.append({"type": "down", "id": str(actor["id"])})
 	if not bool(actor["is_decoy"]):
@@ -755,19 +762,15 @@ func display_sprite(actor: Dictionary) -> String:
 	return _display_sprite(actor)
 
 
-## While polymorphed, the fight panel shows form stamina. Otherwise it shows the original HP.
+## One HP pool. While polymorphed, that same HP is the polymorph HP.
 func displayed_hp(actor: Dictionary) -> Dictionary:
+	var kind := "original"
 	if str(actor.get("form", "")) != "":
-		return {
-			"current": int(actor.get("form_stamina", 0)),
-			"maximum": int(actor.get("form_stamina_max", 0)),
-			"kind": "polymorph",
-			"bars": 1,
-		}
+		kind = "polymorph"
 	return {
 		"current": int(actor.get("hp", 0)),
 		"maximum": int(actor.get("hp_max", 0)),
-		"kind": "original",
+		"kind": kind,
 		"bars": 1,
 	}
 
@@ -851,6 +854,7 @@ func run_tests() -> PackedStringArray:
 	_expect(errors, "kindle", _test_kindle())
 	_expect(errors, "polymorph", _test_polymorph())
 	_expect(errors, "polymorph display and silence", _test_polymorph_display_and_silence())
+	_expect(errors, "polymorph hp carry", _test_polymorph_hp_carry())
 	_expect(errors, "witch kit", _test_witch_kit())
 	_expect(errors, "images", _test_images())
 	_expect(errors, "steal", _test_steal())
@@ -1171,8 +1175,8 @@ func _test_polymorph() -> String:
 		if not (data["animals"] as Array).has(form):
 			return "animal outside the table"
 		seen[form] = true
-		if int(state["combatants"]["scavenger"]["form_stamina"]) != amount("fire"):
-			return "form stamina is not one Fire"
+		if int(state["combatants"]["scavenger"]["hp"]) != int(state["combatants"]["scavenger"]["hp_max"]):
+			return "polymorph reset hp"
 	if seen.size() < 5:
 		return "rolls missed an animal: %d" % seen.size()
 	var state := new_encounter("DJCB", "witch", [], 9)
@@ -1192,31 +1196,16 @@ func _test_polymorph() -> String:
 		return "form did not end after three fills"
 	if int(state["combatants"]["scavenger"]["stun"]) != 0:
 		return "timeout form stunned"
-	state = new_encounter("DJCB", "witch", [], 10)
-	_fill(state)
-	act(state, "hero", "polymorph", ["scavenger"], {})
-	state["combatants"]["scavenger"]["form_stamina"] = 1
-	state["combatants"]["hero"]["speed"] = 0
-	state["waiting_on"] = ""
-	# A fire mage is not in this fight. Ready the animal once; the later hit breaks the form.
-	state["combatants"]["scavenger"]["gauge"] = 100.0
-	state["combatants"]["scavenger"]["ready"] = false
-	advance(state, 0.0)
-	# The basic attack hits the hero, not the form. Break the form directly through a hit from a fake source.
-	state = new_encounter("DJCB", "fire_mage", [], 11)
-	_fill(state)
-	# Give the mage polymorph by calling the resolver through a witch encounter instead.
 	state = new_encounter("DJCB", "witch", [], 12)
 	_fill(state)
 	act(state, "hero", "polymorph", ["scavenger"], {})
-	var form_name := str(state["combatants"]["scavenger"]["form"])
-	_apply_hit(state, "hero", "scavenger", amount("form_stamina"), false, "", "Fire")
-	if str(state["combatants"]["scavenger"]["form"]) != "":
-		return "stamina break left form %s" % form_name
-	if int(state["combatants"]["scavenger"]["stun"]) != 1:
-		return "break did not stun"
-	if int(state["combatants"]["scavenger"]["hp"]) != int(state["combatants"]["scavenger"]["hp_max"]):
-		return "break damaged real hp"
+	_apply_hit(state, "hero", "scavenger", 24, false, "", "Fire")
+	if str(state["combatants"]["scavenger"]["form"]) == "":
+		return "nonlethal hit ended the form"
+	if int(state["combatants"]["scavenger"]["hp"]) != int(state["combatants"]["scavenger"]["hp_max"]) - 24:
+		return "polymorph hit did not carry onto hp"
+	if not bool(state["combatants"]["scavenger"]["alive"]):
+		return "nonlethal polymorph hit killed"
 	state = new_encounter("DJCB", "witch", [], 13)
 	_fill(state)
 	state["combatants"]["scavenger"]["polymorph_ok"] = false
@@ -1278,13 +1267,13 @@ func _check_polymorph_target(enemy_id: String, seed_value: int) -> String:
 	var shown: Dictionary = displayed_hp(enemy)
 	if str(shown["kind"]) != "polymorph" or int(shown["bars"]) != 1:
 		return "%s did not switch to one polymorph HP bar" % enemy_id
-	if int(shown["current"]) != int(enemy["form_stamina"]) or int(shown["maximum"]) != int(enemy["form_stamina_max"]):
+	if int(shown["current"]) != int(enemy["hp"]) or int(shown["maximum"]) != int(enemy["hp_max"]):
 		return "%s polymorph HP is wrong" % enemy_id
+	if int(enemy["hp"]) != original_hp:
+		return "%s polymorph changed hp from %d to %d" % [enemy_id, original_hp, int(enemy["hp"])]
 	var poly_line := fight_status_line(enemy)
 	if _hp_readout_count(poly_line) != 1:
 		return "%s showed %d HP readouts while polymorphed: %s" % [enemy_id, _hp_readout_count(poly_line), poly_line]
-	if poly_line.find("%d/%d" % [original_hp, original_max]) >= 0 and (original_hp != int(shown["current"]) or original_max != int(shown["maximum"])):
-		return "%s still showed original HP while polymorphed: %s" % [enemy_id, poly_line]
 	if poly_line.find("%d/%d" % [int(shown["current"]), int(shown["maximum"])]) < 0:
 		return "%s line missed polymorph HP: %s" % [enemy_id, poly_line]
 	if not _silenced(enemy):
@@ -1334,6 +1323,76 @@ func _test_polymorph_display_and_silence() -> String:
 		return scavenger
 	# A second scavenger seed so the random animal is not the only path.
 	return _check_polymorph_target("ash_scavenger", 303)
+
+
+func _force_form_end(state: Dictionary) -> void:
+	state["combatants"]["hero"]["speed"] = 0
+	state["waiting_on"] = ""
+	for _i in 3:
+		if str(state["combatants"]["scavenger"].get("form", "")) == "":
+			return
+		if not bool(state["combatants"]["scavenger"]["alive"]):
+			return
+		state["combatants"]["scavenger"]["gauge"] = 100.0
+		state["combatants"]["scavenger"]["ready"] = false
+		advance(state, 0.0)
+
+
+func _check_polymorph_hp_carry(enemy_id: String, seed_value: int) -> String:
+	var state := new_encounter("DJCB", "witch", [], seed_value, -1, -1, enemy_id)
+	_fill(state)
+	state["combatants"]["scavenger"]["hp"] = 5
+	var result := act(state, "hero", "polymorph", ["scavenger"], {})
+	if not bool(result["ok"]):
+		return "%s polymorph failed: %s" % [enemy_id, str(result["error"])]
+	if int(state["combatants"]["scavenger"]["hp"]) != 5:
+		return "%s entered polymorph at %d hp" % [enemy_id, int(state["combatants"]["scavenger"]["hp"])]
+	var shown: Dictionary = displayed_hp(state["combatants"]["scavenger"])
+	if int(shown["current"]) != 5 or int(shown["bars"]) != 1:
+		return "%s polymorph bar was not 5" % enemy_id
+	_apply_hit(state, "hero", "scavenger", 0, false, "", "Wait")
+	state["combatants"]["scavenger"]["hp"] = 5
+	_force_form_end(state)
+	if str(state["combatants"]["scavenger"]["form"]) != "":
+		return "%s form did not wear off" % enemy_id
+	if int(state["combatants"]["scavenger"]["hp"]) != 5:
+		return "%s left polymorph at %d hp" % [enemy_id, int(state["combatants"]["scavenger"]["hp"])]
+	if not bool(state["combatants"]["scavenger"]["alive"]):
+		return "%s died when polymorph wore off at 5 hp" % enemy_id
+	shown = displayed_hp(state["combatants"]["scavenger"])
+	if int(shown["current"]) != 5 or str(shown["kind"]) != "original":
+		return "%s restored bar was not 5" % enemy_id
+	state = new_encounter("DJCB", "witch", [], seed_value + 17, -1, -1, enemy_id)
+	_fill(state)
+	act(state, "hero", "polymorph", ["scavenger"], {})
+	_apply_hit(state, "hero", "scavenger", int(state["combatants"]["scavenger"]["hp"]), false, "", "Fire")
+	if bool(state["combatants"]["scavenger"]["alive"]) or int(state["combatants"]["scavenger"]["hp"]) != 0:
+		return "%s polymorphed kill did not stay dead" % enemy_id
+	if str(state["phase"]) != "victory":
+		_check_end(state, [])
+	if str(state["phase"]) != "victory":
+		return "%s polymorphed kill did not end the fight" % enemy_id
+	advance(state, 1.0)
+	if bool(state["combatants"]["scavenger"]["alive"]) or int(state["combatants"]["scavenger"]["hp"]) != 0:
+		return "%s killed polymorphed enemy respawned" % enemy_id
+	if str(state["combatants"]["scavenger"].get("form", "")) != "":
+		return "%s dead enemy came back polymorphed" % enemy_id
+	state = new_encounter("DJCB", "witch", [], seed_value + 31, -1, -1, enemy_id)
+	_fill(state)
+	_apply_hit(state, "hero", "scavenger", int(state["combatants"]["scavenger"]["hp"]), false, "", "Fire")
+	if bool(state["combatants"]["scavenger"]["alive"]) or int(state["combatants"]["scavenger"]["hp"]) != 0:
+		return "%s normal kill did not stay dead" % enemy_id
+	advance(state, 1.0)
+	if bool(state["combatants"]["scavenger"]["alive"]):
+		return "%s normal kill respawned" % enemy_id
+	return ""
+
+
+func _test_polymorph_hp_carry() -> String:
+	var rat := _check_polymorph_hp_carry("ash_rat", 501)
+	if rat != "":
+		return rat
+	return _check_polymorph_hp_carry("ash_scavenger", 502)
 
 
 func _test_witch_kit() -> String:

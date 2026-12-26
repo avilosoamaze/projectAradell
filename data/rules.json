@@ -8,7 +8,7 @@
     "flee_chance": 0.85,
     "steal_chance": 0.8,
     "mug_steal_chance": 0.4,
-    "basis": "Fire is the baseline. Wildfire is half. Cinder is a third, a finger snap, no MP and no staff. Kindle's tick is a quarter, four times. Mug is about a third of Cinder. A bomb is half of Fire. Polymorph stamina is one Fire.",
+    "basis": "Fire is the baseline. Wildfire is half. Cinder is a third, a finger snap, no MP and no staff. Kindle's tick is a quarter, four times. Mug is about a third of Cinder. A bomb is half of Fire. Polymorph keeps the enemy's current HP.",
     "amounts": {
       "fire": 24,
       "wildfire": 12,
@@ -356,7 +356,7 @@
       "target": "one_enemy",
       "resolve": "polymorph",
       "area": false,
-      "summary": "Visual only. Rolls toad, sheep, chicken, rat, or crab. Silences the enemy to basic attacks. Bosses refuse it."
+      "summary": "Visual only. Rolls toad, sheep, chicken, rat, or crab. Silences the enemy to basic attacks. HP carries in and out. Bosses refuse it."
     },
     "glower": {
       "name": "Glower",
