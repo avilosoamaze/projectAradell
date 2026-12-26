@@ -2215,7 +2215,7 @@ func _battle_idle_test() -> void:
 				facing_ok = facing_ok and not bool(body.get_meta("battle_face_right", true)) and frame < BATTLE_IDLE_FRAMES
 			var idle_size := _frame_size(body)
 			var size_ok := is_equal_approx(idle_size.y, field_size.y) and is_equal_approx(idle_size.y, walk_frame.y) and is_equal_approx(idle_size.x, walk_frame.x)
-			var outline_ok := outline_count <= 8
+			var outline_ok := outline_count == 0
 			var seen := {frame: true}
 			var until := Time.get_ticks_msec() + 500
 			while Time.get_ticks_msec() < until:

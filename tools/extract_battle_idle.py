@@ -157,6 +157,67 @@ def scale_to_walk(frames: list[Image.Image], class_name: str) -> list[Image.Imag
     return scaled
 
 
+def _is_white_outline(rgb: np.ndarray) -> bool:
+    r, g, b = (int(v) for v in rgb[:3])
+    mn = min(r, g, b) / 255.0
+    sat = (max(r, g, b) - min(r, g, b)) / 255.0
+    return mn >= 0.82 and sat <= 0.12
+
+
+def clear_scaled_outline(rgba: np.ndarray, class_name: str) -> np.ndarray:
+    """Remove leftover near-white outline pixels after the strip is scaled to walk size."""
+    out = rgba.copy()
+    frames = 8
+    frame_w = out.shape[1] // frames
+    frame_h = out.shape[0]
+    for frame_i in range(frames):
+        origin = frame_i * frame_w
+        for _ in range(4):
+            changed = False
+            for y in range(frame_h):
+                for x in range(frame_w):
+                    px = origin + x
+                    if out[y, px, 3] < 128:
+                        continue
+                    edge = False
+                    for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                        nx, ny = x + dx, y + dy
+                        if nx < 0 or ny < 0 or nx >= frame_w or ny >= frame_h or out[ny, origin + nx, 3] < 128:
+                            edge = True
+                            break
+                    if not edge:
+                        continue
+                    rgb = out[y, px, :3]
+                    if class_name == "illusionist" and int(rgb[0]) <= 80 and int(rgb[1]) >= 180 and int(rgb[2]) >= 180:
+                        continue
+                    pale = int(rgb.min()) >= 200 and int(rgb.max()) - int(rgb.min()) <= 32
+                    nbs = []
+                    for dy in (-1, 0, 1):
+                        for dx in (-1, 0, 1):
+                            if dx == 0 and dy == 0:
+                                continue
+                            ny, nx = y + dy, x + dx
+                            if 0 <= ny < frame_h and 0 <= nx < frame_w and out[ny, origin + nx, 3] >= 128:
+                                nbs.append(out[ny, origin + nx, :3].astype(np.int16))
+                    if pale and len(nbs) <= 3:
+                        out[y, px, 3] = 0
+                        changed = True
+                        continue
+                    if not _is_white_outline(rgb):
+                        continue
+                    usable = [nb for nb in nbs if not _is_white_outline(nb)]
+                    if not usable:
+                        out[y, px, 3] = 0
+                    else:
+                        pix = rgb.astype(np.int16)
+                        usable.sort(key=lambda nb: int(np.abs(nb - pix).sum()))
+                        out[y, px, :3] = usable[0].astype(np.uint8)
+                    changed = True
+            if not changed:
+                break
+    return out
+
+
 def components(rgba: np.ndarray) -> list[tuple[int, int, int, int]]:
     height, width, _ = rgba.shape
     opaque = rgba[:, :, 3] > 0
@@ -219,6 +280,7 @@ def main() -> None:
         strip = Image.new("RGBA", (cell_w * len(crops), CELL_H), (0, 0, 0, 0))
         for index, crop in enumerate(crops):
             strip.paste(crop, (index * cell_w, 0), crop)
+        strip = Image.fromarray(clear_scaled_outline(np.array(strip.convert("RGBA")), name), "RGBA")
         strip.save(OUT / ("%s.png" % name))
         print(name, strip.size)
 
