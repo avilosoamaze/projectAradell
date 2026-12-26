@@ -3,6 +3,7 @@
     "name": "Wasteland",
     "hint": "Barren Wasteland",
     "spawn": {"x": 220, "y": 560},
+    "waypoint": {"name": "Charred stump", "x": 1680, "y": 430},
     "map": "res://art/map/wasteland-zone.png",
     "music": "res://audio/wasteland-field.ogg",
     "exits": {
@@ -113,6 +114,7 @@
     "name": "Frostfield",
     "hint": "Frostfield",
     "spawn": {"x": 220, "y": 560},
+    "waypoint": {"name": "Ice cairn", "x": 1720, "y": 430},
     "map": "res://art/map/frostfield-zone.png",
     "music": "res://audio/frostfield-field.ogg",
     "exits": {
@@ -223,6 +225,7 @@
     "name": "Jade Forest",
     "hint": "Jade Forest",
     "spawn": {"x": 220, "y": 560},
+    "waypoint": {"name": "Stone shrine", "x": 980, "y": 430},
     "map": "res://art/map/jade-forest-zone.png",
     "music": "res://audio/jade-forest-field.ogg",
     "exits": {
@@ -329,6 +332,7 @@
     "name": "Lantern City",
     "hint": "Lantern City",
     "spawn": {"x": 220, "y": 560},
+    "waypoint": {"name": "Street lantern", "x": 1500, "y": 430},
     "map": "res://art/map/lantern-city-zone.png",
     "music": "res://audio/lantern-city-field.ogg",
     "exits": {

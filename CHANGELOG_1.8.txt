@@ -55,3 +55,10 @@ Screen text and stat card
 Death respawn
 - When the character dies in battle, they return in the current zone at that zone's spawn point.
 - HP is restored to full so the character can keep playing. The zone does not change.
+
+Waypoints
+- Each zone has one waypoint, a thematic object the player can walk to.
+- Wasteland: Charred stump. Frostfield: Ice cairn. Jade Forest: Stone shrine. Lantern City: Street lantern.
+- The player must physically reach a waypoint once. After that, the map menu can teleport them there.
+- Open the map, select the zone, and click its waypoint. Frostfield works that way: select Frostfield and click the Ice cairn if it was already visited.
+- An unvisited waypoint does not teleport.
