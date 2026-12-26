@@ -45,3 +45,4 @@ Field health bars
 - Health bars can show above the player's head and above enemies' heads while walking the map.
 - They start off, so the map looks the same as before.
 - A saved option turns them on or off. The Menu toggle reads and writes that option.
+- Interface options has a Map health bars toggle. It starts off. The choice is saved and stays after the game is closed.

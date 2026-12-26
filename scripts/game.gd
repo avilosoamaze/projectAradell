@@ -815,6 +815,15 @@ func mute_music() -> void:
 	set_music_volume(0)
 
 
+func get_field_health_bars() -> bool:
+	return field_health_bars
+
+
+func set_field_health_bars(on: bool) -> void:
+	field_health_bars = on
+	_save_settings()
+
+
 func _apply_music_volume() -> void:
 	var idx := AudioServer.get_bus_index(MUSIC_BUS_NAME)
 	if idx < 0:
@@ -825,15 +834,6 @@ func _apply_music_volume() -> void:
 	AudioServer.set_bus_mute(idx, false)
 	var linear := music_volume / 100.0
 	AudioServer.set_bus_volume_db(idx, linear_to_db(linear))
-
-
-func get_field_health_bars() -> bool:
-	return field_health_bars
-
-
-func set_field_health_bars(on: bool) -> void:
-	field_health_bars = on
-	_save_settings()
 
 
 func _load_settings() -> void:
