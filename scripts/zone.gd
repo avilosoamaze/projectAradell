@@ -26,11 +26,14 @@ var log_label: Label
 var gauge_box: VBoxContainer
 var banner: Label
 var stat_card: PanelContainer
+var stat_name: Label
+var stat_class: Label
 var stat_level: Label
 var stat_hp: Label
 var stat_mp: Label
 var stat_status: Label
 var stat_enemy: Label
+var stat_divider: ColorRect
 var summary: Label
 var profile_panel: PanelContainer
 var profile_from_menu := false
@@ -44,6 +47,7 @@ var pause_page_graphics: VBoxContainer
 var pause_page_interface: VBoxContainer
 var pause_page_sound: VBoxContainer
 var map_health_bars_button: Button
+var stat_card_name_class_button: Button
 var pause_subpage := "main"
 const SAVE_EXIT_TITLE_LABEL := "Save and exit to title screen"
 var music_volume_slider: HSlider
@@ -537,12 +541,17 @@ func _build_ui() -> void:
 	stat_card = PanelContainer.new()
 	stat_card.name = "StatCard"
 	stat_card.position = Vector2(16, 16)
-	stat_card.custom_minimum_size = Vector2(280, 196)
+	stat_card.custom_minimum_size = Vector2(280, 248)
 	stat_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(stat_card)
 	var stat_box := VBoxContainer.new()
 	stat_box.add_theme_constant_override("separation", 4)
 	stat_card.add_child(stat_box)
+	stat_name = _stat_line("Name")
+	preload("res://scripts/ui_theme.gd").apply_name_font(stat_name)
+	stat_box.add_child(stat_name)
+	stat_class = _stat_line("Class")
+	stat_box.add_child(stat_class)
 	stat_level = _stat_line("Level")
 	stat_box.add_child(stat_level)
 	stat_hp = _stat_line("HP")
@@ -552,6 +561,13 @@ func _build_ui() -> void:
 	stat_status = _stat_line("Status")
 	stat_status.visible = false
 	stat_box.add_child(stat_status)
+	stat_divider = ColorRect.new()
+	stat_divider.name = "StatDivider"
+	stat_divider.color = Color("c48a3a")
+	stat_divider.custom_minimum_size = Vector2(248, 2)
+	stat_divider.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stat_divider.visible = false
+	stat_box.add_child(stat_divider)
 	stat_enemy = Label.new()
 	stat_enemy.name = "SelectedEnemy"
 	stat_enemy.custom_minimum_size = Vector2(248, 72)
@@ -899,6 +915,18 @@ func _refresh_stat_card() -> void:
 		hp_max_now = int(hero.get("hp_max", hp_max_now))
 		mp_now = int(hero["mp"])
 		mp_max_now = int(hero.get("mp_max", mp_max_now))
+	var show_identity := Game.get_stat_card_name_class()
+	stat_name.visible = show_identity
+	stat_class.visible = show_identity
+	if show_identity:
+		stat_name.text = Game.hero_name
+		var class_name_text := ""
+		if Game.class_id != "":
+			class_name_text = str(Game.class_def().get("name", Game.class_id))
+		stat_class.text = class_name_text
+	else:
+		stat_name.text = ""
+		stat_class.text = ""
 	stat_level.text = "Level %d" % level_now
 	stat_hp.text = "HP %d/%d" % [hp_now, hp_max_now]
 	stat_mp.text = "MP %d/%d" % [mp_now, mp_max_now]
@@ -914,8 +942,12 @@ func _refresh_selection() -> void:
 		if selected_foe != null and not is_instance_valid(selected_foe):
 			selected_foe = null
 		stat_enemy.text = ""
+		if stat_divider != null:
+			stat_divider.visible = false
 		return
 	stat_enemy.text = _selection_text(selected_foe)
+	if stat_divider != null:
+		stat_divider.visible = true
 
 
 func _handle_left_click(event: InputEventMouseButton) -> void:
@@ -1513,6 +1545,11 @@ func _build_pause_menu(root: Control) -> void:
 	map_health_bars_button.pressed.connect(_toggle_map_health_bars)
 	pause_page_interface.add_child(map_health_bars_button)
 	_refresh_map_health_bars_button()
+	stat_card_name_class_button = Button.new()
+	stat_card_name_class_button.name = "ShowNameAndClass"
+	stat_card_name_class_button.pressed.connect(_toggle_stat_card_name_class)
+	pause_page_interface.add_child(stat_card_name_class_button)
+	_refresh_stat_card_name_class_button()
 	_pause_add_menu_button(pause_page_interface, "Back", _pause_show_main)
 
 	pause_page_sound = _pause_page_shell()
@@ -1603,6 +1640,7 @@ func _pause_open_graphics() -> void:
 
 func _pause_open_interface() -> void:
 	_refresh_map_health_bars_button()
+	_refresh_stat_card_name_class_button()
 	_pause_show_page(pause_page_interface, "interface")
 
 
@@ -1615,6 +1653,18 @@ func _refresh_map_health_bars_button() -> void:
 func _toggle_map_health_bars() -> void:
 	Game.set_field_health_bars(not Game.get_field_health_bars())
 	_refresh_map_health_bars_button()
+
+
+func _refresh_stat_card_name_class_button() -> void:
+	if stat_card_name_class_button == null:
+		return
+	stat_card_name_class_button.text = "Show name and class: On" if Game.get_stat_card_name_class() else "Show name and class: Off"
+
+
+func _toggle_stat_card_name_class() -> void:
+	Game.set_stat_card_name_class(not Game.get_stat_card_name_class())
+	_refresh_stat_card_name_class_button()
+	_refresh_stat_card()
 
 
 func _pause_open_sound() -> void:

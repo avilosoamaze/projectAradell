@@ -11,6 +11,8 @@ const MUSIC_BUS_NAME := "Music"
 var music_volume := 100
 ## Field health bars above the player and enemies. Off matches the current map display.
 var field_health_bars := false
+## Name and class on the top-left stat card. On by default. Separate from map health bars.
+var stat_card_name_class := true
 
 var rules_data: Dictionary = {}
 var zones_data: Dictionary = {}
@@ -824,6 +826,15 @@ func set_field_health_bars(on: bool) -> void:
 	_save_settings()
 
 
+func get_stat_card_name_class() -> bool:
+	return stat_card_name_class
+
+
+func set_stat_card_name_class(on: bool) -> void:
+	stat_card_name_class = on
+	_save_settings()
+
+
 func _apply_music_volume() -> void:
 	var idx := AudioServer.get_bus_index(MUSIC_BUS_NAME)
 	if idx < 0:
@@ -846,6 +857,7 @@ func _load_settings() -> void:
 		elif bool(parsed.get("music_muted", false)):
 			music_volume = 0
 		field_health_bars = bool(parsed.get("field_health_bars", false))
+		stat_card_name_class = bool(parsed.get("stat_card_name_class", true))
 	_apply_music_volume()
 
 
@@ -857,6 +869,7 @@ func _save_settings() -> void:
 			data = parsed
 	data["music_volume"] = music_volume
 	data["field_health_bars"] = field_health_bars
+	data["stat_card_name_class"] = stat_card_name_class
 	var file := FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
 	if file == null:
 		return
