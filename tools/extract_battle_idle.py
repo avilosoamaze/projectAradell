@@ -4,7 +4,10 @@
 The source sheet has six rows, top to bottom: Fire Mage, Illusionist, Witch,
 Thief, Sorceress, Voidling. Each row has four left-facing frames, then four
 right-facing frames. The white field is removed. The caped boy's white cape
-stays, because the flood fill stops at the outline.
+stays, because the flood fill stops at the outline. A leftover white halo is
+peeled from the silhouette. Each strip is scaled to the 96px walk-cell height
+and the matching walk-frame width so battle idle stays the same size as the
+field sprites.
 """
 
 from collections import deque
@@ -18,6 +21,8 @@ SOURCE = Path("/cursor/stores/self/internal/battle-idle/battle-idle-sheets.jpg")
 OUT = ROOT / "art" / "sprites" / "battle_idle"
 CLASSES = ("fire_mage", "illusionist", "witch", "thief", "sorceress", "voidling")
 BANDS = ((22, 163), (189, 324), (349, 509), (534, 662), (697, 847), (859, 1023))
+CELL_H = 96
+WALK = ROOT / "art" / "sprites" / "walk"
 
 
 def cut_background(arr: np.ndarray) -> np.ndarray:
@@ -57,6 +62,99 @@ def cut_background(arr: np.ndarray) -> np.ndarray:
     touch[:, :-1] |= trans[:, 1:]
     rgba[:, :, 3] = np.where(fringe & touch, 0, alpha)
     return rgba
+
+
+def _edge_mask(opaque: np.ndarray) -> np.ndarray:
+    trans = ~opaque
+    touch = np.zeros_like(trans)
+    touch[1:, :] |= trans[:-1, :]
+    touch[:-1, :] |= trans[1:, :]
+    touch[:, 1:] |= trans[:, :-1]
+    touch[:, :-1] |= trans[:, 1:]
+    touch[1:, 1:] |= trans[:-1, :-1]
+    touch[1:, :-1] |= trans[:-1, 1:]
+    touch[:-1, 1:] |= trans[1:, :-1]
+    touch[:-1, :-1] |= trans[1:, 1:]
+    return opaque & touch
+
+
+def peel_outline(rgba: np.ndarray, class_name: str) -> np.ndarray:
+    """Strip the white halo left on the silhouette after the field is cut away."""
+    out = rgba.copy()
+    for _ in range(8):
+        opaque = out[:, :, 3] >= 128
+        edge = _edge_mask(opaque)
+        rgb = out[:, :, :3].astype(np.int16)
+        lum = rgb.mean(axis=2)
+        sat = rgb.max(axis=2) - rgb.min(axis=2)
+        mn = rgb.min(axis=2)
+        if class_name == "illusionist":
+            # Keep the designed cyan rim. Drop only a pale outer halo.
+            drop = edge & (rgb[:, :, 0] >= 90) & (mn >= 80) & (lum >= 175)
+        else:
+            drop = edge & (
+                ((lum >= 168) & (sat <= 78))
+                | (mn >= 175)
+                | ((lum >= 190) & (sat <= 40))
+            )
+        if class_name == "thief":
+            # Silver dagger edges are bright, but they sit in a silver cluster.
+            keep = np.zeros_like(drop)
+            ys, xs = np.where(drop)
+            height, width = drop.shape
+            for y, x in zip(ys, xs):
+                silver = 0
+                for ny in range(max(0, y - 1), min(height, y + 2)):
+                    for nx in range(max(0, x - 1), min(width, x + 2)):
+                        if not opaque[ny, nx]:
+                            continue
+                        pr, pg, pb = (int(v) for v in rgb[ny, nx])
+                        if (pr + pg + pb) / 3 >= 170 and max(pr, pg, pb) - min(pr, pg, pb) <= 24:
+                            silver += 1
+                if silver >= 3:
+                    keep[y, x] = True
+            drop = drop & ~keep
+        if not drop.any():
+            break
+        out[:, :, 3] = np.where(drop, 0, out[:, :, 3])
+    return out
+
+
+def _opaque_bbox(rgba: np.ndarray) -> tuple[int, int, int, int] | None:
+    ys, xs = np.where(rgba[:, :, 3] >= 128)
+    if len(ys) == 0:
+        return None
+    return int(xs.min()), int(ys.min()), int(xs.max()), int(ys.max())
+
+
+def scale_to_walk(frames: list[Image.Image], class_name: str) -> list[Image.Image]:
+    walk = Image.open(WALK / ("%s.png" % class_name))
+    cell_w = walk.size[0] // 4
+    scaled: list[Image.Image] = []
+    for facing in (frames[:4], frames[4:]):
+        peak = 1
+        cropped = []
+        for frame in facing:
+            arr = np.array(frame.convert("RGBA"))
+            box = _opaque_bbox(arr)
+            if box is None:
+                cropped.append(frame)
+                continue
+            minx, miny, maxx, maxy = box
+            crop = frame.crop((minx, miny, maxx + 1, maxy + 1))
+            cropped.append(crop)
+            peak = max(peak, crop.size[1])
+        scale = CELL_H / float(peak)
+        for crop in cropped:
+            width = max(1, int(round(crop.size[0] * scale)))
+            height = max(1, int(round(crop.size[1] * scale)))
+            fitted = crop.resize((width, height), Image.Resampling.NEAREST)
+            cell = Image.new("RGBA", (cell_w, CELL_H), (0, 0, 0, 0))
+            x = max(0, (cell_w - fitted.size[0]) // 2)
+            y = CELL_H - fitted.size[1]
+            cell.paste(fitted, (x, y), fitted)
+            scaled.append(cell)
+    return scaled
 
 
 def components(rgba: np.ndarray) -> list[tuple[int, int, int, int]]:
@@ -109,17 +207,18 @@ def main() -> None:
         crops = []
         for miny, minx, maxx, maxy in frames:
             pad = 2
-            crops.append(sheet.crop((
+            crop = sheet.crop((
                 max(0, minx - pad),
                 max(0, miny - pad),
                 min(width, maxx + pad + 1),
                 min(height, maxy + pad + 1),
-            )))
-        cell_w = max(crop.size[0] for crop in crops)
-        cell_h = max(crop.size[1] for crop in crops)
-        strip = Image.new("RGBA", (cell_w * len(crops), cell_h), (0, 0, 0, 0))
+            ))
+            crops.append(Image.fromarray(peel_outline(np.array(crop.convert("RGBA")), name), "RGBA"))
+        crops = scale_to_walk(crops, name)
+        cell_w = crops[0].size[0]
+        strip = Image.new("RGBA", (cell_w * len(crops), CELL_H), (0, 0, 0, 0))
         for index, crop in enumerate(crops):
-            strip.paste(crop, (index * cell_w + (cell_w - crop.size[0]) // 2, cell_h - crop.size[1]), crop)
+            strip.paste(crop, (index * cell_w, 0), crop)
         strip.save(OUT / ("%s.png" % name))
         print(name, strip.size)
 
